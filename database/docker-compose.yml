@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: codearena
+      POSTGRES_PASSWORD: local_development_only
+      POSTGRES_DB: codearena
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - codearena_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U codearena -d codearena"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+volumes:
+  codearena_db:

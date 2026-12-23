@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { openDatabase } from '../db.mjs';
+import { createApp } from '../server.mjs';
+
+test('accounts, real persisted practice, rankings, drafts, and private battles',async t=>{
+ const db=await openDatabase({url:'',sqlitePath:':memory:'});
+ // Test double only: never executes source code. Production uses Judge0.
+ const judge=async({source,tests})=>({status:source==='test-valid'?'Accepted':'Wrong Answer',passed:source==='test-valid'?tests.length:0,total:tests.length,elapsedMs:12,memoryKb:1024,details:'Integration test stub'});
+ const app=await createApp({db,judge,judgeReady:true});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+ t.after(async()=>{await app.close();await db.close()});
+ const base='http://127.0.0.1:'+app.server.address().port;
+ async function request(path,method='GET',body,cookie){const headers={};if(cookie)headers.Cookie=cookie;if(body!==undefined)headers['Content-Type']='application/json';const res=await fetch(base+'/api'+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});return {status:res.status,data:await res.json(),cookie:res.headers.get('set-cookie')?.split(';')[0]}}
+ const register=(name,handle,email)=>request('/auth/register','POST',{name,handle,email,password:'TestPass_123'});
+ assert.equal((await request('/bootstrap')).status,401);
+ assert.equal((await request('/health')).data.database,'sqlite');
+ const a=await register('Rohit','rohit','rohit@example.test'),b=await register('Other','other','other@example.test');
+ assert.equal(a.status,200);assert.equal(b.status,200);assert.ok(a.cookie);assert.equal(a.data.user.role,'player');
+ assert.equal((await register('Again','rohit','x@example.test')).status,409);
+ const login=await request('/auth/login','POST',{email:'rohit@example.test',password:'TestPass_123'});assert.equal(login.status,200);
+ const bad=await request('/auth/login','POST',{email:'rohit@example.test',password:'wrong'});assert.equal(bad.status,401);
+ let boot=(await request('/bootstrap','GET',undefined,a.cookie)).data;
+ assert.equal(boot.questions.length,3012);
+ assert.equal(boot.stats.solved,0);
+ assert.equal(boot.questions.find(q=>q.id==='py-sum').examples.length,1);
+ assert.equal('quiz_answer' in boot.questions[0],false);
+ assert.equal((await request('/quiz','POST',{questionId:'py-sum',answer:'wrong'},a.cookie)).data.correct,false);
+ assert.equal((await request('/quiz','POST',{questionId:'py-sum',answer:'0 1'},a.cookie)).data.awarded,20);
+ assert.equal((await request('/quiz','POST',{questionId:'py-sum',answer:'0 1'},a.cookie)).data.awarded,0);
+ assert.equal((await request('/drafts','PUT',{questionId:'py-sum',source:'my draft'},a.cookie)).status,200);
+ boot=(await request('/bootstrap','GET',undefined,a.cookie)).data;
+ assert.equal(boot.stats.practiceXP,20);assert.equal(boot.stats.xp,0);assert.equal(boot.stats.missions.draft,1);assert.equal(boot.stats.drafts['py-sum'],'my draft');
+ assert.equal((await request('/bootstrap','GET',undefined,b.cookie)).data.stats.drafts['py-sum'],undefined);
+ const wrong=await request('/submissions','POST',{questionId:'py-sum',source:'bad'},a.cookie);assert.equal(wrong.data.status,'Wrong Answer');assert.equal(wrong.data.awarded,0);
+ const solved=await request('/submissions','POST',{questionId:'py-sum',source:'test-valid'},a.cookie);assert.equal(solved.data.status,'Accepted');assert.equal(solved.data.awarded,20);
+ const duplicate=await request('/submissions','POST',{questionId:'py-sum',source:'test-valid'},a.cookie);assert.equal(duplicate.data.awarded,0);
+ const rankings=await request('/leaderboard?language=python&period=week','GET',undefined,a.cookie);
+ assert.equal(rankings.data.players[0].id,a.data.user.id);assert.equal(rankings.data.players[0].solved,1);
+ assert.equal((await request('/leaderboard?language=c','GET',undefined,a.cookie)).data.players.every(p=>p.solved===0),true);
+ let room=(await request('/battles','POST',{questionId:'c-prime'},a.cookie)).data.room;assert.equal(room.status,'waiting');
+ room=(await request('/battles/join','POST',{code:room.code},b.cookie)).data.room;assert.equal(room.status,'active');
+ const battle=await request('/submissions','POST',{questionId:'c-prime',source:'test-valid',battleId:room.id},b.cookie);assert.equal(battle.data.awarded,20);
+ const ended=(await request('/battles/'+room.id,'GET',undefined,a.cookie)).data.room;assert.equal(ended.winner_id,b.data.user.id);assert.equal(ended.status,'finished');
+ assert.equal((await request('/admin/questions','POST',{},a.cookie)).status,403);
+ assert.equal((await request('/profile','PUT',{name:'Rohit Singh',handle:'rohit'},a.cookie)).status,200);
+ assert.equal((await request('/auth/me','GET',undefined,a.cookie)).data.user.name,'Rohit Singh');
+ assert.equal((await request('/auth/logout','POST',{},a.cookie)).status,200);
+ assert.equal((await request('/bootstrap','GET',undefined,a.cookie)).status,401);
+ const index=await fetch(base+'/');assert.equal(index.status,200);assert.ok((await index.text()).includes('CodeArena'));
+});
+test('judge unavailable disables submissions; SQLite persists across connections',async t=>{
+ const {mkdtemp,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+ const dir=await mkdtemp(join(tmpdir(),'codearena-test-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ let db=await openDatabase({url:'',sqlitePath:join(dir,'test.sqlite')});let app=await createApp({db,judgeReady:false});
+ await new Promise(r=>app.server.listen(0,'127.0.0.1',r));let base='http://127.0.0.1:'+app.server.address().port;
+ const signup=await fetch(base+'/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Tester',handle:'persisted',email:'persisted@example.test',password:'SafePass123'})});
+ const cookie=signup.headers.get('set-cookie').split(';')[0];
+ const submitted=await fetch(base+'/api/submissions',{method:'POST',headers:{'Content-Type':'application/json',Cookie:cookie},body:JSON.stringify({questionId:'py-sum',source:'pass'})});
+ assert.equal(submitted.status,503);
+ await app.close();await db.close();db=await openDatabase({url:'',sqlitePath:join(dir,'test.sqlite')});assert.equal((await db.get('SELECT handle FROM users WHERE handle=?',['persisted'])).handle,'persisted');await db.close();
+});
