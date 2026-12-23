@@ -1,135 +1,493 @@
-# CodeArena — The Coding Battle
+# ⚔️ CodeArena — The Coding Battle
 
-Local full-stack coding platform with the original dark neon gaming dashboard, authentication, persistent coding challenges, individual Python/C/C++ leaderboards, practice XP, badges, daily missions and private 1 vs 1 rooms. This package contains source code for local development; it is not deployed.
+**Learn. Code. Compete. Conquer.**
 
-## Quick start (Windows / VS Code)
+CodeArena is a full-stack, gamified coding platform designed to help students, beginners, and programming enthusiasts improve their coding skills through interactive challenges, competitive programming, quizzes, leaderboards, and private coding battles.
 
-1. Extract the ZIP. Open the CodeArena folder in VS Code.
-2. Install Node.js **22.13 or newer** (Node 24 LTS recommended). Verify:
+The platform combines programming education with a dark neon gaming interface, making coding practice more engaging, competitive, and rewarding.
 
-       node -v
-       npm -v
+## 📌 Project Overview
 
-3. Open a terminal in the extracted CodeArena folder and run:
+CodeArena provides a centralized environment where users can:
 
-       npm start
+- Practice Python, C, and C++ programming.
+- Explore more than 3,000 coding and practice challenges.
+- Participate in private 1 vs 1 coding battles.
+- Earn experience points, badges, and achievements.
+- Track personal coding progress.
+- Compete on language-specific leaderboards.
+- Complete daily missions and improve their rankings.
+- Write and submit programs for automated evaluation when Judge0 is configured.
 
-4. Open **http://localhost:3000** in your browser. Click Create account and choose a unique handle.
+## ✨ Key Features
 
-**No npm install or separate database installation is required for SQLite mode.** Node serves the frontend and REST API on one local origin. SQLite is built into supported Node versions. The database initializes and seeds on startup if missing. Do not open frontend/index.html directly; the API is required.
+| Feature | Description |
+|---|---|
+| Authentication | Secure account registration, login, and logout |
+| Gaming Dashboard | Responsive dark neon gaming interface |
+| Challenge Bank | 3,012 programming and practice challenges |
+| Code Editor | Write, edit, and save programming solutions |
+| Programming Languages | Python, C, and C++ support |
+| Code Evaluation | Automated code evaluation through Judge0 |
+| Leaderboards | Global and language-specific competitive rankings |
+| 1 vs 1 Battles | Private coding competitions using unique room codes |
+| XP System | Earn experience points by solving challenges |
+| Daily Missions | Complete daily programming objectives |
+| Badges and Leagues | Unlock achievements and higher competitive levels |
+| Draft Management | Automatically persist saved coding drafts |
+| Admin Panel | Create and manage programming challenges |
+| Persistent Database | Store user accounts, submissions, rankings, and progress |
 
-The archive includes an empty-user, seeded SQLite database at database/codearena.sqlite. Users, drafts, progress, sessions, scores and battles are stored locally. There is no default account or password.
+## 🛠️ Technology Stack
 
-If port 3000 is occupied, copy .env.example to .env and change PORT to 3001 before starting. Stop the local server with Ctrl+C. For development auto-reload, use npm run dev.
+### Frontend
 
-## Project structure
+| Technology | Purpose |
+|---|---|
+| HTML5 | Application structure |
+| CSS3 | Responsive design, animations, and gaming theme |
+| JavaScript | User interactions and frontend application logic |
+| Fetch API | Communication with backend REST APIs |
 
-    CodeArena/
-    ├── frontend/
-    │   ├── index.html       Responsive application shell
-    │   ├── style.css        Gaming theme and layouts
-    │   ├── app.js           Interactive frontend and API calls
-    │   └── assets/          Original generated hero art and local fonts
-    ├── backend/
-    │   ├── server.mjs       REST API, authentication, scoring, battles
-    │   ├── db.mjs           SQLite / optional PostgreSQL adapter
-    │   ├── judge.mjs        Isolated Judge0 API client
-    │   ├── seed.mjs         Language, problem and test seeding
-    │   └── tests/           HTTP integration tests
-    ├── database/
-    │   ├── schema.sql       Shared relational schema
-    │ ├── seed-data.mjs 3012 challenges and test data
-    │   ├── codearena.sqlite Pre-seeded SQLite database, no users
-    │   └── docker-compose.yml Optional local PostgreSQL container
-    ├── .env.example         Local configuration, no real secrets
-    ├── .gitignore
-    ├── package.json
-    └── README.md
+### Backend
 
-## Technology choices
+| Technology | Purpose |
+|---|---|
+| Node.js | Backend runtime environment |
+| Native HTTP Server | Handle client requests and REST APIs |
+| REST API | Frontend and backend communication |
+| Scrypt | Secure password hashing |
+| Judge0 API | Isolated programming code execution |
 
-This package preserves the original dashboard built in HTML, CSS and JavaScript. It uses the native Node.js HTTP server and native SQLite instead of requiring React, Express, Prisma or a separate database before your first run. PostgreSQL is supported as an optional configured database using the pg driver. The same SQL schema and application queries are used, with an adapter for PostgreSQL parameter syntax.
+### Database
 
-The application is not an implementation of every proposed technology in the planning PDFs. Battles use authenticated HTTP polling instead of Socket.IO/Redis. Node's scrypt password hashing and revocable opaque server-side sessions replace JWT/bcrypt. Only accepted code judgments count toward competitive leaderboard positions.
+| Technology | Purpose |
+|---|---|
+| SQLite | Default local relational database |
+| PostgreSQL | Optional alternative database |
+| SQL | Database operations and schema management |
+| Docker | Optional PostgreSQL development environment |
 
-## Database setup — PostgreSQL (optional)
+### Development Tools
 
-SQLite is the tested default. To use PostgreSQL:
+- Visual Studio Code
+- Git and GitHub
+- npm
+- Web browser developer tools
 
-1. Start PostgreSQL, or run the included development container (if Docker Desktop is installed):
+## 🏗️ System Architecture
 
-       docker compose -f database/docker-compose.yml up -d
+```text
+                    USER
+                      │
+                      ▼
+           FRONTEND APPLICATION
+          HTML • CSS • JavaScript
+                      │
+                      ▼
+                  REST API
+                      │
+                      ▼
+              NODE.JS BACKEND
+           ┌──────────┼──────────┐
+           ▼          ▼          ▼
+     Authentication  Database   Judge0
+       & Sessions    SQLite     Code Judge
+                    PostgreSQL
+           │          │          │
+           └──────────┼──────────┘
+                      ▼
+        RESULTS, XP AND LEADERBOARDS
+```
 
-2. In the main CodeArena folder, install the optional pg driver:
+### Application Workflow
 
-       npm install
+1. A user creates an account or logs into CodeArena.
+2. The backend authenticates the user and creates a session.
+3. The user selects a programming language and challenge.
+4. The user writes code or attempts a practice quiz.
+5. Code submissions are evaluated by Judge0 when configured.
+6. The backend records the result in the database.
+7. Experience points, progress, and rankings are updated.
+8. The dashboard displays the user's latest performance.
 
-3. Copy .env.example to .env. Set the database URL to your PostgreSQL connection string. With the example local development container:
+## 📂 Project Structure
 
-       DATABASE_URL=postgresql://codearena:local_development_only@localhost:5432/codearena
+```text
+CodeArena/
+│
+├── frontend/
+│   ├── index.html
+│   ├── style.css
+│   ├── app.js
+│   └── assets/
+│
+├── backend/
+│   ├── server.mjs
+│   ├── db.mjs
+│   ├── judge.mjs
+│   ├── seed.mjs
+│   └── tests/
+│
+├── database/
+│   ├── schema.sql
+│   ├── seed-data.mjs
+│   ├── codearena.sqlite
+│   └── docker-compose.yml
+│
+├── .env.example
+├── .gitignore
+├── package.json
+└── README.md
+```
 
-   Use your own credentials and proper TLS for any non-local DB.
-4. Run npm run db:seed or just npm start. The adapter creates the schema and seeds the starter problems. SQLite and PostgreSQL are separate; switching does not migrate user records.
-5. Visit http://localhost:3000/api/health to verify the selected database.
+## 🚀 Installation and Setup
 
-The PostgreSQL adapter and schema are supplied, but a running PostgreSQL instance was not available during testing. PostgreSQL integration has not been validated against a live database.
+### Prerequisites
 
-### Schema
+Make sure the following software is installed:
 
-- users, sessions: accounts, salted password hashes and hashed revocable session tokens.
-- languages, questions, test_cases: challenge bank and public/hidden tests.
-- submissions, solves: verdicts, unique (user, problem, language) accepts and ranked XP.
-- quiz_attempts, drafts: persistent practice XP and solution drafts.
-- battles: room codes, members, timer and winner.
+- Node.js 22.13 or newer — Node.js 24 LTS recommended
+- npm
+- Git
+- Visual Studio Code or another code editor
 
-Seed rows are idempotent. Keep the database private because it contains personal information after signups. Back up with SQLite-aware tools or copy it only after stopping the server.
+Verify the installation:
 
-## Real Python, C and C++ execution
+```bash
+node -v
+npm -v
+git --version
+```
 
-The editor, hints, public examples, quizzes and saved drafts work without a judge. To execute source code, configure **a separately hosted, appropriately secured Judge0 instance**.
+### Step 1: Clone the Repository
 
-1. Copy .env.example to .env and fill in JUDGE0_URL, the optional API key and its header.
-2. Check the selected judge instance's /languages list and configure the language IDs if different from the supplied examples.
-3. Restart CodeArena. Settings shows whether the judge endpoint is configured.
-4. Write a complete stdin/stdout program and click Submit code. The server sends source and tests to the remote judge and records Accepted / Wrong Answer / Compilation Error / Runtime Error / Time Limit Exceeded.
-5. Ranked XP is awarded only once per unique accepted problem and language. Hidden test input/output stays server-side.
+```bash
+git clone https://github.com/rsr200600/code-arena.git
+```
 
-Never run player source code directly on the API host via child processes, eval or shell. The judge is a separate trust boundary. Its administrator must enforce isolation, restricted networking, CPU/memory/output limits, credentials and capacity quotas. This ZIP does not include a hardened Judge0 deployment, and real external judge execution was not tested. Tests use a clearly labelled fake runner solely inside the integration test; production never uses it.
+### Step 2: Open the Project
 
-## Player features and scoring
+```bash
+cd code-arena
+```
 
-- 3012 challenges: 12 original starter challenges plus 3000 generated multiple-choice practice challenges, with 1000 in each of Python, C and C++.
-- Correct practice quiz: 20 practice XP once per question; it never increments ranked solves.
-- First accepted solution: 20 / 50 / 100 ranked XP for Easy / Medium / Hard. Unique solve constraint prevents repeat points.
-- Global and per-language rankings sort by unique accepted solves, ranked XP, earliest latest accepted time, and handle. The seven-day filter uses accepted timestamps.
-- Levels increase every 250 XP. Leagues: Bronze, Silver (500+), Gold (1500+), Platinum (3000+), Diamond (5000+), Code Legend (10000+).
-- Daily missions count UTC calendar days. The starter challenge bank can be expanded by an admin.
-- Private battle: two authenticated players, one shared challenge, ten-minute server deadline and first fully accepted submission before the deadline wins. The UI polls server status. No winner is possible without Judge0.
-- Try multiplayer on your computer using separate browser profiles (or one normal and one incognito window). Register two accounts, create a room in one and join using the room code in the other. LAN use requires additional secure network setup.
+### Step 3: Start the Application
 
-## Administrator (optional)
+```bash
+npm start
+```
 
-Set ADMIN_EMAIL and a strong private ADMIN_SETUP_KEY in .env **before** registering that email. Enter the setup key on the signup form. Administrators can add challenges, four quiz options, a correct quiz answer and 2–5 tests (first public, rest hidden). Remove the setup key from .env after account creation. Existing player accounts cannot elevate themselves through signup.
+No additional npm packages or separate database installation are required when using the default SQLite configuration.
 
-## Tests
+### Step 4: Access the Application
 
-From the project root:
+Open your browser and visit:
 
-    npm test
+```text
+http://localhost:3000
+```
 
-The test suite runs isolated temporary HTTP servers and SQLite databases. It checks registration, login, wrong passwords, logout, hidden test exclusion, draft isolation, quiz/repeat XP, language-specific ranks, duplicate ranked rewards with a test-only judge, room join and winner selection, admin restrictions, no-judge failure mode and persistent SQLite records. No test modifies the included database.
+Create an account using a unique username or handle to start your coding journey.
 
-## REST API (local)
+**Important:** Do not open `frontend/index.html` directly. The frontend requires the running backend API.
 
-- GET /api/health
-- POST /api/auth/register, /api/auth/login, /api/auth/logout
-- GET /api/auth/me, /api/bootstrap
-- GET /api/leaderboard?language=python&period=week (also all, c, cpp)
-- PUT /api/profile, /api/drafts
-- POST /api/quiz, /api/submissions
-- POST /api/battles, /api/battles/join; GET /api/battles/current, /api/battles/:id
-- POST /api/admin/questions (admin only)
+### Development Mode
 
-## Scope and release limitations
+Start the application with automatic reload:
 
-The package is a local development application, not a production deployment. Email verification/password reset, Google OAuth, AI assistant, certificates, public matchmaking, React/Express/Prisma/Redis and Socket.IO are not included. Before exposing CodeArena publicly, complete a production security review, HTTPS setup, external service credentials, transactional/outbox hardening, load testing, and real Judge0/PostgreSQL validation. Never publish .env, the database or API keys to GitHub.
+```bash
+npm run dev
+```
+
+Stop the server using `Ctrl + C`.
+
+## 🎮 Coding Challenge System
+
+CodeArena contains **3,012 challenges**, including 12 original starter coding challenges and 3,000 generated multiple-choice practice challenges.
+
+| Language | Practice Challenges |
+|---|---:|
+| Python | 1,000 |
+| C | 1,000 |
+| C++ | 1,000 |
+| Additional starter coding challenges | 12 |
+| **Total** | **3,012** |
+
+The platform supports Easy, Medium, and Hard difficulty levels.
+
+## 🏆 XP and Ranking System
+
+Users earn experience points by completing quizzes and successfully solving programming challenges.
+
+| Activity | Reward |
+|---|---:|
+| Correct practice quiz | 20 practice XP |
+| Easy coding challenge | 20 ranked XP |
+| Medium coding challenge | 50 ranked XP |
+| Hard coding challenge | 100 ranked XP |
+
+Ranked XP is awarded only for the first accepted submission of a unique challenge and programming language combination.
+
+Practice XP does not increase competitive ranked solves.
+
+### League System
+
+| League | Required XP |
+|---|---:|
+| Bronze | 0 |
+| Silver | 500 |
+| Gold | 1,500 |
+| Platinum | 3,000 |
+| Diamond | 5,000 |
+| Code Legend | 10,000 |
+
+Users level up after every 250 XP.
+
+### Leaderboards
+
+The platform provides:
+
+- Global leaderboard
+- Python leaderboard
+- C leaderboard
+- C++ leaderboard
+- Seven-day competitive rankings
+- All-time competitive rankings
+
+Rankings are based on accepted solves, ranked XP, accepted submission timestamps, and user handles.
+
+## ⚔️ Private 1 vs 1 Coding Battles
+
+CodeArena allows two authenticated users to compete against each other in a private coding room.
+
+### Battle Workflow
+
+1. Player 1 creates a private battle room.
+2. The system generates a unique room code.
+3. Player 2 joins using the room code.
+4. Both players receive the same coding challenge.
+5. A ten-minute battle timer starts.
+6. Both players write and submit their solutions.
+7. The first player to receive a fully accepted verdict before the deadline wins.
+
+Battles use authenticated HTTP polling for status updates.
+
+Judge0 must be configured for a battle to produce a verified winner.
+
+## 💾 Database Management
+
+SQLite is the default database and requires no additional installation on supported Node.js versions.
+
+The database automatically initializes and seeds its starter data when required.
+
+### Database Tables
+
+| Table | Description |
+|---|---|
+| users | Registered user accounts |
+| sessions | Authentication sessions |
+| languages | Supported programming languages |
+| questions | Coding and practice challenges |
+| test_cases | Public and hidden test cases |
+| submissions | Code submission history and verdicts |
+| solves | Successfully completed coding challenges |
+| quiz_attempts | Practice quiz attempts |
+| drafts | Saved programming solutions |
+| battles | Private coding battle information |
+
+### Optional PostgreSQL Setup
+
+Start a local PostgreSQL container using Docker:
+
+```bash
+docker compose -f database/docker-compose.yml up -d
+```
+
+Install the optional PostgreSQL driver:
+
+```bash
+npm install
+```
+
+Copy `.env.example` to `.env` and configure your database connection:
+
+```env
+DATABASE_URL=postgresql://codearena:local_development_only@localhost:5432/codearena
+```
+
+Initialize the database:
+
+```bash
+npm run db:seed
+```
+
+Start the application:
+
+```bash
+npm start
+```
+
+Verify the database connection:
+
+```text
+http://localhost:3000/api/health
+```
+
+PostgreSQL integration is provided but has not been validated against a live PostgreSQL instance.
+
+## ⚙️ Environment Configuration
+
+Create a `.env` file using `.env.example` as a template.
+
+| Variable | Purpose |
+|---|---|
+| PORT | Application server port |
+| DATABASE_URL | Optional PostgreSQL connection |
+| JUDGE0_URL | External code evaluation service |
+| ADMIN_EMAIL | Authorized administrator email |
+| ADMIN_SETUP_KEY | Private administrator registration key |
+
+Never upload real credentials, API keys, or your `.env` file to GitHub.
+
+## 🧑‍💻 Code Execution with Judge0
+
+CodeArena uses a separately hosted Judge0 instance to evaluate programming submissions.
+
+Supported verdicts include:
+
+- Accepted
+- Wrong Answer
+- Compilation Error
+- Runtime Error
+- Time Limit Exceeded
+
+Configure the Judge0 endpoint and any required API credentials in `.env`. Verify that the language IDs match the selected Judge0 instance.
+
+The application sends submitted source code and test cases to the judge and records the returned execution result.
+
+Without Judge0, users can still access challenges, attempt quizzes, write code, view examples, and save drafts.
+
+User-submitted code is never executed directly on the CodeArena application server.
+
+## 🔐 Authentication and Security
+
+The application includes:
+
+- Salted password hashing using Scrypt
+- Revocable server-side authentication sessions
+- Protected user routes
+- Administrator access restrictions
+- Hidden test-case protection
+- User-specific draft isolation
+- Duplicate ranked reward prevention
+- Server-side battle deadlines
+- Separate code execution infrastructure
+
+A production deployment requires additional security review, HTTPS, service credentials, and infrastructure hardening.
+
+## 🔌 REST API Reference
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | /api/health | Server and database health |
+| POST | /api/auth/register | Register a user |
+| POST | /api/auth/login | Authenticate a user |
+| POST | /api/auth/logout | End user session |
+| GET | /api/auth/me | Retrieve current user |
+| GET | /api/bootstrap | Load dashboard data |
+| GET | /api/leaderboard | Retrieve rankings |
+| PUT | /api/profile | Update user profile |
+| PUT | /api/drafts | Save coding drafts |
+| POST | /api/quiz | Submit a quiz attempt |
+| POST | /api/submissions | Submit programming code |
+| POST | /api/battles | Create a battle room |
+| POST | /api/battles/join | Join a battle room |
+| GET | /api/battles/current | Retrieve current battle |
+| GET | /api/battles/:id | Retrieve battle details |
+| POST | /api/admin/questions | Create a challenge as administrator |
+
+## 🧪 Testing
+
+Run the automated integration tests:
+
+```bash
+npm test
+```
+
+The test suite covers:
+
+- User registration and authentication
+- Invalid password handling
+- Session management
+- Quiz scoring
+- Duplicate XP prevention
+- Language-specific rankings
+- Database persistence
+- Draft isolation
+- Private battle creation and joining
+- Winner selection using a test-only judge
+- Administrator restrictions
+- Hidden test-case protection
+- No-judge failure handling
+
+Tests use temporary databases and do not modify the main application database.
+
+## 🔮 Future Enhancements
+
+Potential future development includes:
+
+- AI-powered coding assistant
+- Personalized programming recommendations
+- Real-time WebSocket-based multiplayer
+- Public matchmaking
+- Multiplayer coding tournaments
+- Google OAuth authentication
+- Email verification and password recovery
+- Additional programming languages
+- Advanced performance analytics
+- Coding certificates
+- Production cloud deployment
+
+These enhancements are proposed features and are not included in the current version.
+
+## ⚠️ Current Project Status
+
+CodeArena is a local full-stack development application.
+
+- SQLite is the tested default database.
+- PostgreSQL live integration remains unverified.
+- Real Judge0 execution requires external configuration and testing.
+- The application is not currently deployed.
+- A production security review and load testing are required before public release.
+
+## 🤝 Contributing
+
+Contributions, bug reports, and suggestions are welcome.
+
+```bash
+git checkout -b feature/new-feature
+git add .
+git commit -m "Add new feature"
+git push origin feature/new-feature
+```
+
+Create a pull request describing your changes.
+
+## 👨‍💻 Developer
+
+**Rohit Singh Rawat**
+
+BCA — Artificial Intelligence & Data Science
+
+Graphic Era Hill University
+
+Frontend Development | UI/UX Design | Data Analytics
+
+**GitHub:** [rsr200600](https://github.com/rsr200600)
+
+---
+
+**CodeArena — Every line of code is a step closer to victory.**
+
+⭐ If you find this project useful, consider giving the repository a star.
