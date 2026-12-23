@@ -1,0 +1,17 @@
+{
+  "name": "codearena-fullstack",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first competitive programming application",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env backend/server.mjs",
+    "dev": "node --watch --env-file-if-exists=.env backend/server.mjs",
+    "test": "node --test backend/tests/*.test.mjs",
+    "db:seed": "node --env-file-if-exists=.env backend/seed.mjs"
+  },
+  "optionalDependencies": {
+    "pg": "^8.13.0"
+  }
+}
