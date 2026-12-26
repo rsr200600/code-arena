@@ -45,7 +45,8 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
  const duplicate=await request('/submissions','POST',{questionId:'py-sum',source:'test-valid'},a.cookie);assert.equal(duplicate.data.awarded,0);
  const rankings=await request('/leaderboard?language=python&period=week','GET',undefined,a.cookie);
  assert.equal(rankings.data.players[0].id,a.data.user.id);assert.equal(rankings.data.players[0].solved,1);
- assert.equal((await request('/leaderboard?language=c','GET',undefined,a.cookie)).data.players.every(p=>p.solved===0),true);
+ assert.deepEqual((await request('/leaderboard?language=c','GET',undefined,a.cookie)).data.players,[]);
+ assert.equal(rankings.data.players.some(p=>p.id===b.data.user.id),false);
  let room=(await request('/battles','POST',{questionId:'c-prime'},a.cookie)).data.room;assert.equal(room.status,'waiting');
  room=(await request('/battles/join','POST',{code:room.code},b.cookie)).data.room;assert.equal(room.status,'active');
  const battle=await request('/submissions','POST',{questionId:'c-prime',source:'test-valid',battleId:room.id},b.cookie);assert.equal(battle.data.awarded,20);
