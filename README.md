@@ -17,6 +17,8 @@ Open [CodeArena](http://127.0.0.1:3000) and create a player account. The server 
 
 For development use `npm run dev`. To configure a different port or database, copy `.env.example` to `.env` before starting. The [health endpoint](http://127.0.0.1:3000/api/health) shows the selected database and runnable languages. `judgeConfigured` reports configuration. `runnable` checks the Judge0 language catalog and lists the languages available to the editor.
 
+Open [How to play](http://127.0.0.1:3000/guide.html) from sign-in or the sidebar for a playable Two Sum example, setup instructions, and a live language availability check. On the dashboard, use **Next problem** to preview the built-in examples. The previews are ungraded.
+
 ## Play on a private network
 
 1. Run `npm run lan` on the host. Open the printed IPv4 address on **both** devices connected to the same trusted network. The launcher selects a private address. Set `HOST` to the desired private IPv4 address in `.env` if more than one adapter is available.
@@ -26,7 +28,7 @@ For development use `npm run dev`. To configure a different port or database, co
 
 For automatic pairing, both players choose **Quick match** in Battle Zone. The server pairs waiting players in arrival order and reveals a random easy challenge once both are in. Searches expire after 60 seconds. Leave the queue to cancel early. A private room never enters the queue.
 
-Choose **My Profile** or the fighter name on the dashboard to equip Blaze (amber), Rush (pink), Frost (blue) or Ronin (gold). The selection follows your account across devices, the two leaderboards and Battle Zone. Fighters have identical scoring rules.
+Choose **My Profile** or the fighter name in Battle Zone to preview and equip Blaze, Rush, Frost, Ronin, Volt, Tide, Ember or Echo. The selection follows your account across devices, the two leaderboards and Battle Zone. Fighters have identical scoring rules.
 
 If the second device cannot reach the host, check private-network firewall access and Wi-Fi client isolation. LAN mode uses HTTP. Use test passwords on a trusted network. Bind to loopback with `npm start` for solo use. This development server is not a public deployment.
 

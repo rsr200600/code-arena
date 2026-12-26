@@ -186,8 +186,7 @@ body,
 }
 .auth-hero:before,
 .duel-banner:before,
-.battle-room:before,
-.hero-art {
+.battle-room:before {
   content: '';
   position: absolute;
   inset: 0;
@@ -197,8 +196,7 @@ body,
 }
 .auth-hero:after,
 .duel-banner:after,
-.battle-room:after,
-.hero:before {
+.battle-room:after {
   content: '';
   position: absolute;
   inset: 0;
@@ -257,9 +255,6 @@ body,
   box-shadow: none;
   min-height: 276px;
 }
-.hero-art {
-  animation: floatArt 22s ease-in-out infinite alternate;
-}
 .hero h2 {
   font-size: clamp(41px, 4.4vw, 76px);
   font-style: italic;
@@ -282,11 +277,6 @@ body,
 }
 .hero p {
   color: #e5e7ea;
-}
-.hero-chip {
-  background: #161616cb;
-  border-color: #bc8a374d;
-  color: #ffce6a;
 }
 .lang-card {
   min-height: 128px;
@@ -590,9 +580,6 @@ body,
   .workspace {
     grid-template-columns: 1fr;
   }
-  .hero-chip {
-    display: none;
-  }
 }
 @media (max-width: 760px) {
   .auth-screen {
@@ -880,16 +867,6 @@ select:focus-visible {
   }
 }
 
-/* Each fighter occupies one third of the portrait sheet. */
-body[data-fighter='rush'] {
-  --accent: #ff78ae;
-}
-body[data-fighter='frost'] {
-  --accent: #76d3ff;
-}
-body[data-fighter='ronin'] {
-  --accent: #ffda72;
-}
 body[data-fighter]:not([data-fighter='blaze']) {
   --purple: var(--accent);
   .primary {
@@ -908,105 +885,6 @@ body[data-fighter]:not([data-fighter='blaze']) {
     color: var(--accent);
     border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   }
-}
-.fighter.fighter {
-  background: #151a21 url('assets/fighters.png') var(--panel, 0%) 9% / 300% auto no-repeat;
-  border-color: var(--trim, #ffbf39);
-}
-.fighter.blaze {
-  background: #151a21 url('assets/hero.png') 99% 21% / auto 230% no-repeat;
-  filter: grayscale(1) sepia(1) saturate(3) hue-rotate(-13deg);
-}
-.fighter.rush {
-  --trim: #ff78ae;
-}
-.fighter.frost {
-  --panel: 50%;
-  --trim: #76d3ff;
-}
-.fighter.ronin {
-  --panel: 100%;
-  --trim: #ffda72;
-}
-.hero-fighter.blaze {
-  display: none;
-}
-.hero-fighter.fighter {
-  position: absolute;
-  inset: 0 0 0 auto;
-  width: 52%;
-  z-index: -2;
-  background-position-y: 16%;
-  background-size: 300% auto;
-  mask-image: linear-gradient(90deg, transparent, #000 37%);
-}
-body:not([data-fighter='blaze']) :is(.hero-art, .duel-banner:before, .battle-room:before) {
-  filter: grayscale(1) brightness(0.38);
-}
-.hero .hero-chip {
-  color: var(--accent);
-  border-color: currentColor;
-  display: flex;
-  background: #10141be6;
-}
-.duel-banner .primary {
-  margin-right: 14px;
-}
-.roster {
-  margin-bottom: 24px;
-}
-.lineup {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 12px;
-  margin-top: 14px;
-}
-.lineup button {
-  position: relative;
-  padding: 0;
-  border: 1px solid var(--line);
-  background: #14181f;
-  overflow: hidden;
-  isolation: isolate;
-  border-radius: 6px;
-  min-height: 210px;
-  display: flex;
-  align-items: end;
-  text-align: left;
-}
-.lineup button[aria-pressed='true'] {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.lineup button:hover .fighter {
-  transform: scale(1.06);
-}
-.lineup strong {
-  display: block;
-  width: 100%;
-  padding: 34px 12px 10px;
-  font:
-    italic 700 30px 'Barlow Condensed',
-    sans-serif;
-  text-transform: uppercase;
-  color: white;
-  background: linear-gradient(transparent, #0a1017ed);
-}
-.lineup small {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 4px 7px;
-  font-weight: bold;
-  background: var(--accent);
-  color: #15191e;
-}
-.portrait.fighter {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-position-y: 15%;
-  transition: transform 0.28s;
 }
 .versus {
   display: flex;
@@ -1041,33 +919,4 @@ body:not([data-fighter='blaze']) :is(.hero-art, .duel-banner:before, .battle-roo
   font-size: 40px;
   color: var(--accent);
   background: #13181f;
-}
-@media (max-width: 760px) {
-  .lineup {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .lineup button {
-    min-height: 165px;
-  }
-  .hero .hero-chip {
-    bottom: 8px;
-    right: 8px;
-  }
-  .hero-fighter.fighter {
-    width: 60%;
-  }
-  .duel-banner .text-btn {
-    display: block;
-    margin-top: 12px;
-  }
-}
-
-.versus > div:first-child .face {
-  transform: scaleX(-1);
-}
-
-@media (min-width: 960px) {
-  .duel-banner .hero-fighter {
-    background-position-y: 23%;
-  }
 }

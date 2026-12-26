@@ -49,7 +49,7 @@ function openChallenge(id, preferred) {
   window.scrollTo(0, 0);
 }
 
-function diagram(id, current, lit) {
+function diagram(id, current, lit, frame = step) {
   if (id === 'tree-view' || id === 'cpp-path') {
     const tree = id === 'tree-view';
     const points = tree
@@ -79,7 +79,7 @@ function diagram(id, current, lit) {
      .map(([a, b, w]) => {
        const [x, y] = points[a],
          [u, v] = points[b];
-       return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" class="${(tree ? lit.includes(b) : step === 3 ? w !== 8 : step > 0 && a === 0) ? 'chosen' : ''}"/>
+       return `<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" class="${(tree ? lit.includes(b) : frame === 3 ? w !== 8 : frame > 0 && a === 0) ? 'chosen' : ''}"/>
      ${tree ? '' : `<text x="${(x + u) / 2}" y="${(y + v) / 2 - 10}">${w}</text>`}`;
      })
      .join('')}
@@ -87,12 +87,12 @@ function diagram(id, current, lit) {
   </svg>`;
   }
   if (id === 'js-water')
-    return `<div class="towers">${current.map((height, i) => `<div class="tower" style="--height:${height * 32}px;--water:${i <= step ? 96 - height * 32 : 0}px"><b>${height}</b></div>`).join('')}</div>`;
+    return `<div class="towers">${current.map((height, i) => `<div class="tower" style="--height:${height * 32}px;--water:${i <= frame ? 96 - height * 32 : 0}px"><b>${height}</b></div>`).join('')}</div>`;
   const stack =
     id === 'cpp-stack'
       ? `<div class="stack">${
           current
-            .slice(0, Math.min(step + 1, 5 - step))
+            .slice(0, Math.min(frame + 1, 5 - frame))
             .map((v) => `<span>${E(v)}</span>`)
             .join('') || 'Empty'
         }</div>`

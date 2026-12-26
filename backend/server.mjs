@@ -527,7 +527,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
         });
       if (path === '/api/fighter' && method === 'PUT') {
         const { fighter } = await body(req);
-        if (!['blaze', 'rush', 'frost', 'ronin'].includes(fighter)) throw err(400, 'Unknown fighter.');
+        if (!['blaze', 'rush', 'frost', 'ronin', 'volt', 'tide', 'ember', 'echo'].includes(fighter))
+          throw err(400, 'Unknown fighter.');
         await db.run(
           'INSERT INTO player_style(user_id,fighter) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET fighter=excluded.fighter',
           [user.id, fighter],

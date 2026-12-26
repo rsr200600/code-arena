@@ -113,23 +113,50 @@ const challenges = () => data.questions;
 const rankData = () => (rankPeriod === 'week' ? weeklyRanks : data.rankings[rankLang] || []);
 
 const nextXP = (x) => [500, 1500, 3000, 5000, 10000].find((n) => x < n) || Math.ceil((x + 1) / 10000) * 10000;
-const fighters = { blaze: 'Blaze', rush: 'Rush', frost: 'Frost', ronin: 'Ronin' };
+const fighters = {
+  blaze: 'Blaze',
+  rush: 'Rush',
+  frost: 'Frost',
+  ronin: 'Ronin',
+  volt: 'Volt',
+  tide: 'Tide',
+  ember: 'Ember',
+  echo: 'Echo',
+};
 const fighterId = (p) => (Object.hasOwn(fighters, p?.fighter) ? p.fighter : 'blaze');
 function portrait(player, cls = 'rank-avatar') {
   const id = fighterId(player);
   return `<div class="${cls} fighter ${id}" title="${fighters[id]}"></div>`;
 }
-function roster() {
-  return `<section class="roster"><h2>Choose your fighter</h2>
- <div class="lineup">${Object.entries(fighters)
-   .map(
-     ([
-       id,
-       name,
-     ]) => `<button data-action="equip" data-value="${id}" aria-pressed="${id === fighterId(user())}">
- ${portrait({ fighter: id }, 'portrait')}<strong>${name}</strong>${id === fighterId(user()) ? '<small>Equipped</small>' : ''}</button>`,
-   )
-   .join('')}</div></section>`;
+function roster(selected = fighterId(user())) {
+  const current = fighterId(user());
+  const ids = Object.keys(fighters);
+  const index = ids.indexOf(selected);
+  const name = fighters[selected];
+  return `<section class="roster card" aria-label="Fighter selection" data-fighter-preview="${selected}">
+  <div class="showcase ${selected}">
+   <span class="serial">FIGHTER &nbsp; 0${index + 1} / 08</span>
+   ${portrait({ fighter: selected }, 'model')}
+   <button data-action="preview" data-value="${ids[(index + ids.length - 1) % ids.length]}" aria-label="Previous fighter">${icon('chevron')}</button>
+   <button data-action="preview" data-value="${ids[(index + 1) % ids.length]}" aria-label="Next fighter">${icon('chevron')}</button>
+  </div>
+  <div class="locker">
+   <div class="section-title"><h2>Choose your fighter</h2><span class="current-fighter">${icon('check')} ${fighters[current]} equipped</span></div>
+   <p class="muted">Your fighter sets your avatar, battle look and theme color.</p>
+   <div class="lineup">${Object.entries(fighters)
+     .map(
+       ([id, label]) =>
+         `<button data-action="preview" class="${id}" data-value="${id}" aria-pressed="${id === selected}" aria-label="Preview ${label}">
+     ${portrait({ fighter: id }, 'portrait')}<strong>${label}</strong></button>`,
+     )
+     .join('')}
+   </div>
+   <div class="loadout ${selected}">
+    <strong aria-live="polite">${name}</strong>
+    <button class="primary" data-action="equip" data-value="${selected}" ${current === selected ? 'disabled' : ''}>${current === selected ? 'Equipped' : 'Equip ' + name}</button>
+   </div>
+  </div>
+ </section>`;
 }
 function setHeader() {
   const u = user(),
@@ -208,7 +235,9 @@ function authForm(error = '') {
     (signup ? 'Already a player?' : 'New to CodeArena?') +
     ' <button class="text-btn" data-action="auth-toggle">' +
     (signup ? 'Sign in' : 'Create account') +
-    '</button></p></div></section></div>'
+    '</button></p><a class="guide-link text-btn" href="guide.html" target="_blank" rel="noopener">' +
+    icon('book') +
+    ' How to play &amp; set up CodeArena</a></div></section></div>'
   );
 }
 function showAuth(error = '') {
@@ -515,15 +544,45 @@ function languageCard(l) {
     <div class="lang-meta"><span>${count} / ${total} solved</span>${icon('chevron')}</div>
     <div class="progress"><span style="width:${Math.min(100, (count / total) * 100)}%"></span></div></button>`;
 }
+function sampleView(id, frame = 0) {
+  const q = challenges().find((c) => c.id === id);
+  if (id === 'py-sum') return '<sum-puzzle></sum-puzzle>';
+  const guide = lessons[id];
+  if (!guide)
+    return `<div class="sample-io"><small>Example input</small><pre>${E(q.examples[0]?.input || '')}</pre><small>Output</small><pre>${E(q.examples[0]?.expected || '')}</pre></div>`;
+  const [name, , , , values, frames] = guide;
+  const [lit, caption, current = values] = frames[frame];
+  return `<div class="sample-head"><strong>${E(name)}</strong><span>${frame + 1} / ${frames.length}</span></div>
+  <div class="sample-stage">${diagram(id, current, lit, frame)}</div>
+  <div class="sample-foot"><span aria-live="polite">${E(caption)}</span>
+  <button class="icon-btn" data-action="sample-step" data-value="${(frame + 1) % frames.length}" aria-label="${frame === frames.length - 1 ? 'Restart example' : 'Next example step'}">${frame === frames.length - 1 ? '↻' : icon('chevron')}</button></div>`;
+}
+function featuredCard(list, index) {
+  const q = list[index];
+  const draft = stats().drafts[q.id] !== undefined;
+  const solved = stats().solvedIds.includes(q.id);
+  return `<div class="hero-content">
+  <div class="eyebrow">${solved ? 'Practice again' : draft ? 'In progress' : 'Up next'} &nbsp; / &nbsp; +${q.xp} XP</div>
+  <h2>${E(q.title)}</h2><p>${E(q.topic)} · ${E(q.difficulty)}</p>
+  <button class="primary" data-action="open-challenge" data-value="${E(q.id)}">${icon('play')} ${draft ? 'Resume draft' : 'Start challenge'}</button>
+  ${
+    list.length > 1
+      ? `<div class="problem-nav">
+  ${index ? `<button class="text-btn cycle-problem back-problem" aria-label="Previous problem" data-action="cycle" data-value="${index - 1}">${icon('chevron')} Back</button>` : ''}
+  <button class="text-btn cycle-problem next-problem" data-action="cycle" data-value="${(index + 1) % list.length}">${index ? 'Next' : 'Next problem'} ${icon('chevron')}</button></div>`
+      : ''
+  }
+ </div><div class="sample" data-problem="${E(q.id)}">${sampleView(q.id)}</div>`;
+}
+function featuredList() {
+  const s = stats();
+  const priority = (q) =>
+    s.solvedIds.includes(q.id) ? 3 : s.drafts[q.id] !== undefined ? 0 : q.id === 'py-sum' ? 1 : 2;
+  return [...challenges()].sort((a, b) => priority(a) - priority(b));
+}
 function dashboard() {
   const s = stats(),
     global = data.rankings.all.find((p) => p.id === user().id)?.rank;
-  const pool = challenges().filter((c) => !s.solvedIds.includes(c.id));
-  const featured =
-    pool.find((c) => s.drafts[c.id] !== undefined) ||
-    pool.find((c) => c.id === 'py-sum') ||
-    pool[0] ||
-    challenges()[0];
   const live = room && ['active', 'waiting'].includes(room.status);
   const progress = new Set(s.solvedIds.filter((id) => challenges().some((c) => c.id === id))).size;
   return (
@@ -535,11 +594,7 @@ function dashboard() {
         (live ? 'Return to duel' : 'Challenge a friend') +
         '</button>',
     ) +
-    `<div class="upper-grid"><section class="hero"><div class="hero-art"></div>${portrait(user(), 'hero-fighter')}<div class="hero-content">
- <div class="eyebrow">${pool.length ? (s.drafts[featured.id] !== undefined ? 'In progress' : 'Up next') : 'Practice again'} &nbsp; / &nbsp; +${featured.xp} XP</div>
- <h2>${E(featured.title)}</h2><p>${E(featured.topic)} · ${featured.difficulty}</p>
- <button class="primary" data-action="open-challenge" data-value="${E(featured.id)}">${icon('play')} ${s.drafts[featured.id] !== undefined ? 'Resume draft' : 'Start challenge'}</button></div>
- <button class="hero-chip" data-go="profile" aria-label="Change fighter">${fighters[fighterId(user())]} ${icon('chevron')}</button></section>${rankWidget()}</div>
+    `<div class="upper-grid"><section class="hero" aria-label="Featured problem">${featuredCard(featuredList(), 0)}</section>${rankWidget()}</div>
  <div class="stats-grid">${stat('Total XP', nf(s.totalXP), 'bolt', '#ffbd48')}${stat('Problems cleared', progress + ' / ' + challenges().length, 'checkcircle', '#62e0ae')}${stat('Day streak', s.streak, 'flame', '#ffb865')}${stat('Global rank', global ? '#' + global : '—', 'trophy', '#74b7fa')}</div>
  <div class="mid-grid"><section class="arena-group">
  <div class="section-title"><h2>${icon('code')} Programming arenas</h2><button class="text-btn" data-action="open-language" data-value="all">All challenges ${icon('chevron')}</button></div>
@@ -912,7 +967,14 @@ function battlePage() {
     heading +
     roomHtml +
     '<section class="duel-banner">' +
-    portrait(user(), 'hero-fighter') +
+    '<button class="battle-look ' +
+    fighterId(user()) +
+    '" aria-label="Change fighter" data-go="profile">' +
+    portrait(user(), 'model') +
+    '<span>' +
+    fighters[fighterId(user())] +
+    icon('chevron') +
+    '</span></button>' +
     '<div class="eyebrow">Random easy challenge &nbsp; / &nbsp; 10 min</div><h2>1 <em>VS</em> 1</h2><button class="primary" data-action="quick-match">' +
     icon('swords') +
     ' Quick match</button> <button class="text-btn" data-action="duel-ranks">Duel leaderboard ' +
@@ -980,6 +1042,19 @@ const renderers = {
 };
 function render() {
   stopTrace();
+  if (
+    content().dataset.view !== page &&
+    !reducedMotion &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    content().animate(
+      [
+        { opacity: 0.4, transform: 'translateY(5px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 200, easing: 'ease-out' },
+    );
+  }
   editor?.destroy();
   editor = null;
   if (!data) return;
@@ -1241,6 +1316,7 @@ document.addEventListener('click', async (e) => {
         await loadRank();
         break;
       case 'open-challenge':
+        if (b.closest('.hero')) challengeLang = 'all';
         openChallenge(v);
         break;
       case 'next':
@@ -1283,12 +1359,49 @@ document.addEventListener('click', async (e) => {
       case 'submit-code':
         await executeCode(a === 'run-examples');
         break;
+      case 'cycle': {
+        const hero = b.closest('.hero');
+        hero.innerHTML = featuredCard(featuredList(), Number(v));
+        const target = b.classList.contains('back-problem') ? hero.querySelector('.back-problem') : null;
+        (target || hero.querySelector('.next-problem'))?.focus({ preventScroll: true });
+        break;
+      }
+      case 'sample-step': {
+        const sample = b.closest('.sample');
+        sample.innerHTML = sampleView(sample.dataset.problem, Number(v));
+        sample.querySelector('button')?.focus({ preventScroll: true });
+        break;
+      }
+      case 'preview': {
+        const area = b.closest('.roster');
+        if (!area || !Object.hasOwn(fighters, v)) break;
+        const slot = [...area.querySelectorAll('[data-action=preview]')].indexOf(b);
+        area.outerHTML = roster(v);
+        document.querySelectorAll('.roster [data-action=preview]')[slot]?.focus({ preventScroll: true });
+        break;
+      }
       case 'equip': {
-        await api('/fighter', { method: 'PUT', body: { fighter: v } });
-        await refresh();
-        if (room) setRoom((await api('/battles/' + room.id)).room);
-        render();
-        toast(fighters[v] + ' equipped.');
+        const area = b.closest('.roster');
+        area.inert = true;
+        try {
+          const player = user();
+          const result = await api('/fighter', { method: 'PUT', body: { fighter: v } });
+          if (!data || player.id !== user().id) break;
+          user().fighter = result.fighter;
+          for (const list of [...Object.values(data.rankings), weeklyRanks, duelRanks, room?.players || []]) {
+            const me = list.find((p) => p.id === player.id);
+            if (me) me.fighter = v;
+          }
+          setHeader();
+          if (area.isConnected) {
+            area.outerHTML = roster();
+            document.querySelector('.profile-intro .avatar').outerHTML = portrait(user(), 'avatar');
+            document.querySelector('.lineup [aria-pressed=true]').focus({ preventScroll: true });
+          }
+          toast(fighters[v] + ' equipped.');
+        } finally {
+          area.inert = false;
+        }
         break;
       }
       case 'quick-match': {

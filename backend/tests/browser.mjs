@@ -24,6 +24,18 @@ async function page(name, device) {
   await p.goto('http://' + host + ':' + app.server.address().port);
   await p.waitForSelector('#authForm');
   await snap(p, name + '-auth');
+  const [guide] = await Promise.all([p.waitForEvent('popup'), p.click('.auth-card .guide-link')]);
+  await guide.waitForSelector('#service:has-text("Available in the editor")');
+  assert.equal(await guide.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await snap(guide, name + '-guide');
+  await guide.click('a[href="#judge"]');
+  await guide.click('details summary');
+  await guide.getByText('npm run judge:check', { exact: true }).waitFor();
+  assert.equal(await guide.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+  await guide.click('#recheck');
+  await guide.waitForSelector('#service:has-text("Available in the editor")');
+  if (liveJudge) assert.match(await guide.innerText('#service'), /Python, C, C\+\+, Java/);
+  await guide.close();
   await p.click('[data-action=auth-toggle]');
   await p.fill('#name', name);
   await p.fill('#handle', name);
@@ -37,6 +49,7 @@ async function page(name, device) {
   return p;
 }
 async function visit(p, id) {
+  await p.waitForSelector('#appShell:not([hidden])');
   if (await p.isVisible('#mobileToggle')) await p.click('#mobileToggle');
   await p.click('[data-page=' + id + ']');
   await p.waitForFunction((id) => document.querySelector('.nav-item.active')?.dataset.page === id, id);
@@ -47,14 +60,49 @@ try {
   await new Promise((ok, fail) => app.server.once('error', fail).listen(0, host, ok));
   const a = await page('Nova', { viewport: { width: 1366, height: 850 } });
   const b = await page('Echo', devices['Pixel 7']);
-  await a.click('.hero-chip');
+  const pair = a.locator('sum-puzzle button');
+  assert.equal(await a.locator('.hero .fighter').count(), 0);
+  await pair.nth(2).click();
+  await pair.nth(3).click();
+  assert.match(await a.innerText('.pair-result'), /Try again/);
+  await pair.nth(1).click();
+  await pair.nth(0).click();
+  assert.match(await a.innerText('.pair-result'), /Indices 0 and 1/);
+  const seen = new Set();
+  for (let i = 0; i < 20; i++) {
+    const id = await a.getAttribute('.sample', 'data-problem');
+    seen.add(id);
+    if (id !== 'py-sum') await a.click('[data-action=sample-step]');
+    assert.equal(await a.locator('.hero .fighter').count(), 0);
+    await a.click('.next-problem');
+  }
+  assert.equal(seen.size, 20);
+  await a.click('.next-problem');
+  await a.click('.back-problem');
+  await a.waitForSelector('sum-puzzle');
+  await a.click('.avatar-button');
   await snap(a, 'roster');
+  assert.equal(await a.locator('.lineup button').count(), 8);
+  await a.fill('#profileForm input[name=name]', 'In progress');
+  for (const id of ['volt', 'tide', 'ember', 'echo', 'ronin', 'blaze', 'rush']) {
+    await a.click('.lineup [data-value=' + id + ']');
+    await a.waitForSelector('.showcase .model.' + id);
+    if (id === 'echo') {
+      await snap(a, 'echo-roster');
+      await a.click('[data-action=equip]');
+      await a.waitForSelector('.avatar.mini.echo');
+    }
+  }
+  assert.equal(await a.inputValue('#profileForm input[name=name]'), 'In progress');
   await a.click('[data-action=equip][data-value=rush]');
   await a.waitForSelector('.avatar.mini.rush');
   await a.reload();
-  await a.waitForSelector('.hero-fighter.rush');
+  await a.waitForSelector('.avatar.mini.rush');
+  assert.equal(await a.locator('.hero .fighter').count(), 0);
   await snap(a, 'rush');
   await visit(b, 'profile');
+  await b.click('.lineup [data-value=frost]');
+  await snap(b, 'mobile-roster');
   await b.click('[data-action=equip][data-value=frost]');
   await b.waitForSelector('.avatar.mini.frost');
   for (const id of [
