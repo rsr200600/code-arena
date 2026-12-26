@@ -250,8 +250,16 @@ async function getStats(db, user) {
     'SELECT id,question_id,language,status,passed,total,created_at FROM submissions WHERE user_id=? ORDER BY created_at DESC LIMIT 12',
     [user.id],
   );
-  const activity = [...solves.map((s) => s.solved_at), ...quizzes.map((s) => s.answered_at)];
   const today = utcDay(Date.now());
+  const daily = await db.all(
+    'SELECT day,question_id,language,answered_at FROM daily_checks WHERE user_id=?',
+    [user.id],
+  );
+  // Include historical attempts from before daily checks existed, without double-counting first solves.
+  const checks = new Map();
+  for (const q of [...quizzes, ...daily]) checks.set(utcDay(q.answered_at) + ':' + q.question_id, q);
+  const history = [...checks.values()];
+  const activity = [...solves.map((s) => s.solved_at), ...history.map((s) => s.answered_at)];
   const xp = solves.reduce((a, b) => a + toNum(b.xp), 0),
     practiceXP = quizzes.reduce((a, b) => a + toNum(b.xp), 0);
   const days = Array.from({ length: 14 }, (_, i) => {
@@ -262,7 +270,7 @@ async function getStats(db, user) {
       count: activity.filter((x) => utcDay(x) === utcDay(+d)).length,
     };
   });
-  const todayQuizzes = quizzes.filter((q) => utcDay(q.answered_at) === today);
+  const todayQuizzes = history.filter((q) => utcDay(q.answered_at) === today);
   return {
     xp,
     practiceXP,
@@ -278,12 +286,14 @@ async function getStats(db, user) {
     quizIds: quizzes.map((q) => q.question_id),
     drafts: Object.fromEntries(drafts.map((d) => [d.question_id, d.source])),
     languageSolves: Object.fromEntries(slugs.map((l) => [l, solves.filter((s) => s.language === l).length])),
+    checkedToday: todayQuizzes.map((q) => q.question_id),
+    languagesToday: [...new Set(todayQuizzes.map((q) => q.language))],
     missions: {
       checks: Math.min(3, todayQuizzes.length),
       draft: Math.min(1, drafts.filter((d) => utcDay(d.updated_at) === today).length),
       languages: Math.min(2, new Set(todayQuizzes.map((q) => q.language)).size),
     },
-    practiceLanguages: new Set(quizzes.map((q) => q.language)).size,
+    practiceLanguages: new Set(history.map((q) => q.language)).size,
     activity: days,
     submissions,
   };
@@ -476,14 +486,17 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
       }
       if (path === '/api/quiz' && method === 'POST') {
         const b = await body(req),
-          q = await db.get('SELECT id,quiz_answer FROM questions WHERE id=?', [String(b.questionId || '')]);
+          q = await db.get('SELECT id,language,quiz_answer FROM questions WHERE id=?', [
+            String(b.questionId || ''),
+          ]);
         if (!q || isPlaceholder(q.id) || typeof b.answer !== 'string')
           throw err(400, 'Invalid practice check.');
         if (b.language !== undefined && !slugs.includes(b.language)) throw err(400, 'Unknown language');
         if (q.quiz_answer !== b.answer) return json(res, 200, { correct: false, awarded: 0 });
+        const now = Date.now();
         const result = await db.run(
           'INSERT INTO quiz_attempts(user_id,question_id,xp,answered_at) VALUES(?,?,20,?) ON CONFLICT(user_id,question_id) DO NOTHING',
-          [user.id, q.id, Date.now()],
+          [user.id, q.id, now],
         );
         if (result.changes && b.language)
           await db.run('INSERT INTO practice_languages(user_id,question_id,language) VALUES(?,?,?)', [
@@ -491,6 +504,10 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
             q.id,
             b.language,
           ]);
+        await db.run(
+          'INSERT INTO daily_checks(user_id,day,question_id,language,answered_at) VALUES(?,?,?,?,?) ON CONFLICT(user_id,day,question_id) DO NOTHING',
+          [user.id, utcDay(now), q.id, b.language || q.language, now],
+        );
         return json(res, 200, { correct: true, awarded: result.changes ? 20 : 0 });
       }
       if (path === '/api/run' && method === 'POST') {

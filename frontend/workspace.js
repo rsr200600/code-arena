@@ -23,17 +23,20 @@ console.log(values[0]);
 function remember() {
   if (page === 'workspace' && editorCode() !== undefined) scratch.set(key(), editorCode());
 }
-function openChallenge(id) {
+function openChallenge(id, preferred) {
   remember();
   activeChallenge = challenges().find((c) => c.id === id);
   if (!activeChallenge) return;
-  const previous = Object.keys(stats().sources[id] || {}).at(-1);
+  const previous =
+    Object.keys(stats().sources[id] || {}).at(-1) ||
+    (stats().legacyDrafts[id] !== undefined ? activeChallenge.language : null);
   language =
-    challengeLang !== 'all'
+    preferred ||
+    (challengeLang !== 'all' &&
+    !(room?.status === 'active' && room.question_id === id && !data.runnable.includes(challengeLang))
       ? challengeLang
       : previous ||
-        (data.runnable.includes(activeChallenge.language) ? activeChallenge.language : 'javascript');
-  showHint = false;
+        (data.runnable.includes(activeChallenge.language) ? activeChallenge.language : 'javascript'));
   quizChoice = null;
   verdict = null;
   custom = '';
@@ -160,7 +163,7 @@ function results() {
 function workspacePage() {
   const c = activeChallenge,
     s = stats(),
-    done = s.quizIds.includes(c.id),
+    done = s.checkedToday.includes(c.id),
     guide = lessons[c.id];
   const canRun = data.runnable.includes(language);
   const source =
@@ -205,7 +208,7 @@ function workspacePage() {
  <button class="primary" data-action="submit-code" ${!canRun || submitting ? 'disabled' : ''}>${submitting ? 'Running…' : 'Submit code'}</button></div>
  <div class="editor-note">${canRun ? (['javascript', 'typescript'].includes(language) ? 'Read input as a string with input. Print with console.log().' : 'Read standard input and print your answer.') : 'Choose JavaScript or TypeScript to run on this server.'} ${s.accepted.includes(key()) ? '✓ Solved in ' + label(language) : ''}</div>
  ${results()}</section></div>
- <section class="card wide-card quiz"><h2>${icon('target')} Practice check <span class="pill">+20 practice XP</span></h2><p>${E(c.quiz_question)}</p><div class="quiz-options">${c.quiz_options.map((v) => `<button ${done ? 'disabled' : ''} data-action="quiz" data-value="${E(v)}" class="${quizChoice === v ? (done ? 'correct' : 'wrong') : ''}">${E(v)}</button>`).join('')}</div><p class="quiz-result">${done ? '✓ Practice complete' : quizChoice ? 'Try again. ' + E(c.hint) : 'Select an answer to check your understanding.'}</p></section>
+ <section class="card wide-card quiz"><h2>${icon('target')} Practice check <span class="pill">${s.quizIds.includes(c.id) ? 'XP earned' : '+20 practice XP'}</span></h2><p>${E(c.quiz_question)}</p><div class="quiz-options">${c.quiz_options.map((v) => `<button ${done ? 'disabled' : ''} data-action="quiz" data-value="${E(v)}" class="${quizChoice === v ? (done ? 'correct' : 'wrong') : ''}">${E(v)}</button>`).join('')}</div><p class="quiz-result">${done ? '✓ Practice complete' : quizChoice ? 'Try again. ' + E(c.hint) : 'Select an answer to check your understanding.'}</p></section>
  ${guide ? '<section class="card wide-card trace" id="trace">' + lesson() + '</section>' : ''}`
   );
 }

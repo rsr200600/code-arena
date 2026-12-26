@@ -69,7 +69,7 @@ const langs = [
 const label = (l) => langs.find((x) => x.slug === l)?.name || 'Global';
 const pages = {
   dashboard: 'Dashboard',
-  challenges: 'Coding Arena',
+  challenges: 'Challenges',
   workspace: 'Challenge workspace',
   battles: 'Battle Zone',
   missions: 'Missions',
@@ -96,7 +96,6 @@ let data = null,
   rankPeriod = 'all',
   weeklyRanks = [],
   activeChallenge = null,
-  showHint = false,
   quizChoice = null,
   verdict = null,
   submitting = false,
@@ -166,12 +165,10 @@ function toast(msg) {
 function authForm(error = '') {
   const signup = authMode === 'signup';
   return (
-    '<div class="auth-screen"><section class="auth-hero"><div class="brand"><div class="brand-mark">&lt;/&gt;</div><div><strong>CODE<span>ARENA</span></strong><small>THE CODING BATTLE</small></div></div><h1>CODE. COMPETE.<span>LEVEL UP.</span></h1><p>Solve visual challenges, earn XP and race a friend in a live coding duel.</p></section><section class="auth-panel"><div class="card auth-card"><h2>' +
-    (signup ? 'Create your player' : 'Welcome back') +
+    '<div class="auth-screen"><section class="auth-hero"><div class="brand"><div class="brand-mark">&lt;/&gt;</div><div><strong>CODE<span>ARENA</span></strong><small>THE CODING BATTLE</small></div></div><h1>ENTER THE <span>CODE ARENA</span></h1><p>Practice solo or race a friend in a 10-minute coding battle.</p></section><section class="auth-panel"><div class="card auth-card"><h2>' +
+    (signup ? 'Create an account' : 'Welcome back') +
     '</h2><p>' +
-    (signup
-      ? 'Create an account to save scores, drafts and achievements.'
-      : 'Sign in to pick up where you left off.') +
+    (signup ? 'Choose the name your opponents will see.' : 'Sign in to continue practicing or join a duel.') +
     '</p>' +
     (error ? '<div class="auth-error" role="alert">' + E(error) + '</div>' : '') +
     '<form id="authForm">' +
@@ -189,7 +186,7 @@ function authForm(error = '') {
     '<button type="submit" class="primary">' +
     (signup ? 'Create account' : 'Sign in') +
     '</button></form><p>' +
-    (signup ? 'Already a player?' : 'New to the arena?') +
+    (signup ? 'Already a player?' : 'New to CodeArena?') +
     ' <button class="text-btn" data-action="auth-toggle">' +
     (signup ? 'Sign in' : 'Create account') +
     '</button></p></div></section></div>'
@@ -288,10 +285,21 @@ function rankWidget() {
     '<section class="card rank-card"><div class="card-head"><h2>' +
     icon('trophy') +
     ' Rankings</h2><button class="text-btn" data-go="leaderboard">Full leaderboard</button></div><div class="tab-row">' +
-    tabs(rankLang, 'rank-lang') +
+    '<select id="quickRanks" aria-label="Dashboard ranking language">' +
+    ['all', ...langs.map((l) => l.slug)]
+      .map(
+        (l) =>
+          '<option value="' + l + '" ' + (l === rankLang ? 'selected' : '') + '>' + label(l) + '</option>',
+      )
+      .join('') +
+    '</select>' +
     '</div><div class="ranking-list">' +
     display.map(rankRow).join('') +
-    (!list.length ? '<div class="empty">Submit a solution to claim a spot.</div>' : '') +
+    (!list.length
+      ? '<div class="empty">' +
+        icon('trophy') +
+        '<span>Pass all tests on a challenge to claim a spot.</span></div>'
+      : '') +
     '</div><div class="rank-footer"><span>Your ' +
     label(rankLang) +
     ' rank</span><strong>' +
@@ -302,23 +310,23 @@ function rankWidget() {
 function missionData() {
   return [
     {
-      name: 'Quick thinker',
+      name: 'Pass 3 practice checks',
       desc: 'Answer 3 distinct practice checks correctly today.',
       done: stats().missions.checks,
       goal: 3,
       ic: 'target',
-      color: '#b487fc',
+      color: '#ff9875',
     },
     {
-      name: 'Draft builder',
+      name: 'Save a draft',
       desc: 'Save one code draft today.',
       done: stats().missions.draft,
       goal: 1,
       ic: 'code',
-      color: '#ffd077',
+      color: '#eac078',
     },
     {
-      name: 'Language explorer',
+      name: 'Practice in 2 languages',
       desc: 'Complete practice checks in 2 languages today.',
       done: stats().missions.languages,
       goal: 2,
@@ -335,7 +343,9 @@ function missionWidget() {
     missionData()
       .map(
         (m) =>
-          '<div class="quest-line"><div class="quest-icon">' +
+          '<button class="quest-line" data-action="mission" data-value="' +
+          m.ic +
+          '"><div class="quest-icon">' +
           icon(m.done === m.goal ? 'check' : m.ic) +
           '</div><div class="quest-info"><div class="quest-title"><span>' +
           m.name +
@@ -349,7 +359,7 @@ function missionWidget() {
           m.color +
           '"></span></div></div><span class="quest-reward">' +
           (m.done === m.goal ? 'Done' : 'Active') +
-          '</span></div>',
+          '</span></button>',
       )
       .join('') +
     '</div></section>'
@@ -405,7 +415,7 @@ function badges() {
       color: '#60df99',
       unlocked: s.solved >= 100,
     },
-    { name: 'Diamond', desc: 'Reach 5,000 XP', ic: 'gem', color: '#bb83ff', unlocked: s.totalXP >= 5000 },
+    { name: 'Diamond', desc: 'Reach 5,000 XP', ic: 'gem', color: '#f1c16d', unlocked: s.totalXP >= 5000 },
     {
       name: 'Quick Thinker',
       desc: '3 correct practice checks',
@@ -473,11 +483,27 @@ function recentBadges() {
   );
 }
 
+function languageCard(l) {
+  const count = stats().languageSolves[l.slug] || 0;
+  const total = challenges().length;
+  const rank = data.rankings[l.slug]?.find((p) => p.id === user().id)?.rank;
+  const enabled = data.runnable.includes(l.slug);
+  return `<button class="lang-card" style="--lc:${l.color}" data-action="open-language" data-value="${l.slug}">
+    <div class="lang-head"><span class="lang-symbol ${l.class}">${l.abbr}</span>
+    <span class="lang-rank">${enabled ? (rank ? '#' + rank : 'Ready') : 'Draft only'}</span></div>
+    <div class="lang-name">${l.name}</div>
+    <div class="lang-meta"><span>${count} / ${total} solved</span>${icon('chevron')}</div>
+    <div class="progress"><span style="width:${Math.min(100, (count / total) * 100)}%"></span></div></button>`;
+}
 function dashboard() {
   const s = stats(),
     global = data.rankings.all.find((p) => p.id === user().id)?.rank;
   const pool = challenges().filter((c) => !s.solvedIds.includes(c.id));
-  const featured = pool.find((c) => s.drafts[c.id] !== undefined) || pool[0] || challenges()[0];
+  const featured =
+    pool.find((c) => s.drafts[c.id] !== undefined) ||
+    pool.find((c) => c.id === 'py-sum') ||
+    pool[0] ||
+    challenges()[0];
   const live = room && ['active', 'waiting'].includes(room.status);
   const progress = new Set(s.solvedIds.filter((id) => challenges().some((c) => c.id === id))).size;
   return (
@@ -490,19 +516,17 @@ function dashboard() {
         '</button>',
     ) +
     `<div class="upper-grid"><section class="hero"><div class="hero-art"></div><div class="hero-content">
- <div class="eyebrow">${pool.length ? 'Up next' : 'Victory lap'} &nbsp; / &nbsp; +${featured.xp} XP</div>
+ <div class="eyebrow">${pool.length ? (s.drafts[featured.id] !== undefined ? 'In progress' : 'Up next') : 'Practice again'} &nbsp; / &nbsp; +${featured.xp} XP</div>
  <h2>${E(featured.title)}</h2><p>${E(featured.topic)} · ${featured.difficulty}</p>
  <button class="primary" data-action="open-challenge" data-value="${E(featured.id)}">${icon('play')} ${s.drafts[featured.id] !== undefined ? 'Resume draft' : 'Start challenge'}</button></div>
- <div class="hero-chip">${icon('shield')} ${E(s.tier)} League</div></section>${missionWidget()}</div>
- <div class="stats-grid">${stat('Total XP', nf(s.totalXP), 'bolt', '#bc8cff')}${stat('Problems cleared', progress + ' / ' + challenges().length, 'checkcircle', '#62e0ae')}${stat('Day streak', s.streak, 'flame', '#ffb865')}${stat('Global rank', global ? '#' + global : '—', 'trophy', '#74b7fa')}</div>
- <div class="upper-grid"><section class="card queue"><div class="card-head"><h2>${icon('code')} Training path</h2><button class="text-btn" data-go="challenges">Browse all</button></div>
- ${(pool.length ? pool : challenges())
-   .slice(0, 5)
-   .map(
-     (c, i) =>
-       `<button data-action="open-challenge" data-value="${E(c.id)}"><span class="number">0${i + 1}</span><span><b>${E(c.title)}</b><small>${E(c.topic)}</small></span><span class="pill difficulty ${c.difficulty.toLowerCase()}">${c.difficulty}</span>${icon('chevron')}</button>`,
-   )
-   .join('')}</section>${rankWidget()}</div>
+ <div class="hero-chip">${icon('shield')} ${E(s.tier)} League</div></section>${rankWidget()}</div>
+ <div class="stats-grid">${stat('Total XP', nf(s.totalXP), 'bolt', '#ffbd48')}${stat('Problems cleared', progress + ' / ' + challenges().length, 'checkcircle', '#62e0ae')}${stat('Day streak', s.streak, 'flame', '#ffb865')}${stat('Global rank', global ? '#' + global : '—', 'trophy', '#74b7fa')}</div>
+ <div class="mid-grid"><section class="arena-group">
+ <div class="section-title"><h2>${icon('code')} Programming arenas</h2><button class="text-btn" data-action="open-language" data-value="all">All challenges ${icon('chevron')}</button></div>
+ <div class="language-grid">${[...langs]
+   .sort((a, b) => Number(data.runnable.includes(b.slug)) - Number(data.runnable.includes(a.slug)))
+   .map(languageCard)
+   .join('')}</div></section>${missionWidget()}</div>
  <div class="bottom-grid">${chart()}${recentBadges()}</div>`
   );
 }
@@ -577,10 +601,7 @@ function challengeListHtml() {
 }
 function challengePage() {
   return (
-    title(
-      'Coding Arena',
-      'Pick a topic and editor language. Run JavaScript or TypeScript on every problem.',
-    ) +
+    title('Challenges', 'Pick a topic and editor language. Run JavaScript or TypeScript on every problem.') +
     '<div class="page-toolbar"><div class="segment">' +
     tabs(challengeLang, 'challenge-lang', 'Auto') +
     '</div><select class="control" id="topic" aria-label="Topic"><option value="">All topics</option>' +
@@ -662,7 +683,7 @@ function missionsPage() {
           ' of ' +
           m.goal +
           ' completed</p><button class="primary" ' +
-          (m.done === m.goal ? 'disabled' : 'data-go="challenges"') +
+          (m.done === m.goal ? 'disabled' : 'data-action="mission" data-value="' + m.ic + '"') +
           '>' +
           (m.done === m.goal ? 'Completed' : 'Continue mission') +
           '</button></section>',
@@ -699,7 +720,7 @@ function analyticsPage() {
   return (
     title('Performance analytics', 'Your progress is calculated from persisted results.') +
     '<div class="stats-grid">' +
-    stat('Ranked XP', nf(s.xp), 'bolt', '#bc8cff') +
+    stat('Ranked XP', nf(s.xp), 'bolt', '#ffbd48') +
     stat('Practice XP', nf(s.practiceXP), 'target', '#62e0ae') +
     stat('Practice checks', s.quizIds.length, 'checkcircle', '#ffb865') +
     stat('Saved drafts', Object.keys(s.drafts).length, 'save', '#74b7fa') +
@@ -856,7 +877,9 @@ function battlePage() {
   return (
     heading +
     roomHtml +
-    '<div class="profile-layout" style="margin-top:16px"><section class="card"><h2>Create a private room</h2><p class="muted">Both players receive the same challenge. First accepted submission before the deadline wins.</p><p class="muted">' +
+    '<section class="duel-banner"><div class="eyebrow">Private match &nbsp; / &nbsp; 10 min</div><h2>1 <em>VS</em> 1</h2><button class="text-btn" data-action="duel-ranks">Duel leaderboard ' +
+    icon('chevron') +
+    '</button></section><div class="profile-layout match-forms" style="margin-top:16px"><section class="card"><h2>Create a private room</h2><p class="muted">' +
     (data.judgeConfigured
       ? 'All six languages are available.'
       : 'JavaScript and TypeScript are ready to play.') +
@@ -864,7 +887,7 @@ function battlePage() {
     challenges()
       .map((c) => '<option value="' + E(c.id) + '">' + E(c.title) + ' · ' + c.difficulty + '</option>')
       .join('') +
-    '</select><button class="primary" style="margin-top:15px" type="submit">Create room</button></form></section><section class="card"><h2>Join a friend</h2><form id="joinBattle"><label class="form-label">Room code</label><input name="code" class="control form-field" maxlength="8" required value="' +
+    '</select><button class="primary" style="margin-top:15px" type="submit">Create room</button></form></section><section class="card"><h2>Join a friend</h2><p class="muted">Enter the code from your opponent’s room.</p><form id="joinBattle"><label class="form-label">Room code</label><input name="code" class="control form-field" maxlength="8" required value="' +
     E(/^[a-f0-9]{8}$/i.test(invite) ? invite : '') +
     '" placeholder="8-character code"><button class="primary" style="margin-top:15px" type="submit">Join room</button></form></section></div>'
   );
@@ -927,6 +950,7 @@ function render() {
   setHeader();
   document.querySelector('#breadcrumb').textContent = pages[page] || 'Dashboard';
   content().innerHTML = (renderers[page] || dashboard)();
+  content().dataset.view = page;
   document.querySelectorAll('.nav-item').forEach((b) => {
     const active = b.dataset.page === page || (page === 'workspace' && b.dataset.page === 'challenges');
     b.classList.toggle('active', active);
@@ -946,7 +970,7 @@ function navigate(p) {
   if (page === 'battles' && !room)
     api('/battles/current')
       .then((r) => {
-        if (!data || room) return;
+        if (!data || room || !r.room) return;
         setRoom(r.room);
         if (page === 'battles' || page === 'dashboard') render();
       })
@@ -1073,6 +1097,10 @@ function renderTimer() {
               );
             } else toast('Battle status: ' + room.status);
             if (page === 'battles' || page === 'dashboard') render();
+            if (page === 'workspace' && activeChallenge.id === room.question_id) {
+              const link = document.querySelector('.page-head [data-go="battles"]');
+              if (link) link.textContent = room.status === 'active' ? 'Battle active' : 'View result';
+            }
           }
           if (!['waiting', 'active'].includes(room.status)) {
             clearInterval(roomTimer);
@@ -1115,9 +1143,21 @@ document.addEventListener('click', async (e) => {
     const a = b.dataset.action,
       v = b.dataset.value;
     switch (a) {
+      case 'mission': {
+        const m = missionData().find((m) => m.ic === v);
+        if (m.done === m.goal) return navigate('missions');
+        const q = challenges().find((c) => v === 'code' || !stats().checkedToday.includes(c.id));
+        if (!q) return toast('All available checks are complete today.');
+        const target =
+          v === 'globe' ? data.runnable.find((l) => !stats().languagesToday.includes(l)) : undefined;
+        openChallenge(q.id, target || 'javascript');
+        document.querySelector(v === 'code' ? '.editor-card' : '.quiz').scrollIntoView({ block: 'center' });
+        break;
+      }
       case 'open-language':
         challengePageNumber = 0;
         challengeLang = v;
+        topic = '';
         difficulty = 'All';
         query = '';
         navigate('challenges');
@@ -1135,6 +1175,10 @@ document.addEventListener('click', async (e) => {
         challengeLang = v;
         query = '';
         render();
+        break;
+      case 'duel-ranks':
+        duelBoard = true;
+        navigate('leaderboard');
         break;
       case 'board':
         duelBoard = v === 'duels';
@@ -1183,7 +1227,7 @@ document.addEventListener('click', async (e) => {
         const r = await api('/quiz', { method: 'POST', body: { questionId: id, language, answer: v } });
         if (r.correct) {
           await refresh();
-          toast(r.awarded ? '+' + r.awarded + ' practice XP earned!' : 'Already completed.');
+          toast(r.awarded ? '+' + r.awarded + ' practice XP earned!' : 'Daily practice recorded.');
         }
         if (data && page === 'workspace' && activeChallenge?.id === id) {
           remember();
@@ -1285,6 +1329,10 @@ document.addEventListener('input', (e) => {
   }
 });
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'quickRanks') {
+    rankLang = e.target.value;
+    render();
+  }
   if (e.target.id === 'language') {
     remember();
     language = e.target.value;

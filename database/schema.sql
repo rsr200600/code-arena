@@ -77,3 +77,11 @@ CREATE TABLE IF NOT EXISTS practice_languages (
   PRIMARY KEY(user_id,question_id),
   FOREIGN KEY(user_id,question_id) REFERENCES quiz_attempts(user_id,question_id) ON DELETE CASCADE
 );
+
+-- Missions reset daily. Quiz XP is still awarded once over the player's lifetime.
+CREATE TABLE IF NOT EXISTS daily_checks (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day TEXT NOT NULL, question_id TEXT NOT NULL REFERENCES questions(id),
+  language TEXT NOT NULL REFERENCES languages(slug), answered_at BIGINT NOT NULL,
+  PRIMARY KEY(user_id,day,question_id)
+);

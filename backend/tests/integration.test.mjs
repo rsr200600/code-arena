@@ -101,6 +101,27 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   );
   boot = (await request('/bootstrap', 'GET', undefined, a.cookie)).data;
   assert.equal(boot.stats.practiceXP, 20);
+  assert.equal(boot.stats.missions.checks, 1);
+  // Simulate a returning player who already earned XP yesterday.
+  const yesterday = Date.now() - 86400000;
+  await db.run('UPDATE quiz_attempts SET answered_at=? WHERE user_id=?', [yesterday, a.data.user.id]);
+  await db.run('UPDATE daily_checks SET day=?,answered_at=? WHERE user_id=?', [
+    new Date(yesterday).toISOString().slice(0, 10),
+    yesterday,
+    a.data.user.id,
+  ]);
+  assert.equal((await request('/bootstrap', 'GET', undefined, a.cookie)).data.stats.missions.checks, 0);
+  const retry = await request(
+    '/quiz',
+    'POST',
+    { questionId: 'py-sum', answer: '0 1', language: 'typescript' },
+    a.cookie,
+  );
+  assert.equal(retry.data.awarded, 0);
+  const returning = (await request('/bootstrap', 'GET', undefined, a.cookie)).data.stats;
+  assert.equal(returning.missions.checks, 1);
+  assert.equal(returning.streak, 2);
+  assert.deepEqual(returning.languagesToday, ['typescript']);
   assert.equal(boot.stats.xp, 0);
   assert.equal(boot.stats.missions.draft, 1);
   assert.equal(boot.stats.drafts['py-sum'], 'my draft');

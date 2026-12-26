@@ -2,6 +2,8 @@
 
 Practice programming, work through animated examples and play a ten-minute duel with another player. Run commands in the **repository root**. The nested `CodeArena/` directory is an older snapshot.
 
+[Dashboard preview](docs/dashboard.png) · [Battle Zone preview](docs/battle-zone.png)
+
 ## Start the app
 
 Use Node.js 22.13 or newer. In a fresh checkout, run
@@ -42,7 +44,7 @@ For Python, C, C++ and Java, configure a separately secured Judge0 service in `.
 ## Progress and storage
 
 - Each new accepted problem and language pair earns 20, 50 or 100 ranked XP depending on difficulty. Rankings use accepted pairs, then ranked XP, time and handle. Repeated submissions cannot farm XP.
-- Correct practice earns 20 XP once per question. Daily missions use UTC. Levels advance every 250 total XP.
+- Correct practice earns 20 XP once per question. Daily missions use UTC. Previously cleared quizzes can count toward a new day’s missions without awarding repeat XP. Levels advance every 250 total XP.
 - Earlier generated placeholder problems stay out of the catalog. Existing results remain stored.
 - To use PostgreSQL, set `DATABASE_URL`. A development container is available with `docker compose -f database/docker-compose.yml up -d`. Switching databases does not migrate records. PostgreSQL was not verified in the local test run.
 - The schema and seeds are applied on startup or with `npm run db:seed`. For admin signup, configure `ADMIN_EMAIL` and `ADMIN_SETUP_KEY` before registering that email, provide the key on signup, then remove the setup key and restart.

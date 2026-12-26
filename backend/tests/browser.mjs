@@ -29,6 +29,8 @@ async function page(name, device) {
   await p.click('#authForm button');
   await p.waitForSelector('.hero');
   await snap(p, name);
+  await p.selectOption('#quickRanks', 'typescript');
+  await p.getByText('Your TypeScript rank', { exact: true }).waitFor();
   return p;
 }
 async function visit(p, id) {
@@ -53,9 +55,37 @@ try {
     'battles',
   ])
     await visit(b, id);
+  await a.click('.lang-card[data-value=javascript]');
+  await a.click('[data-value=py-sum]');
+  assert.equal(await a.inputValue('#language'), 'javascript');
+  await visit(a, 'dashboard');
+  await a.click('[data-action=open-language][data-value=all]');
+  await a.selectOption('#difficulty', 'Hard');
+  assert.ok((await a.locator('.challenge-card').count()) > 0);
+  assert.equal(await a.locator('.challenge-card .difficulty:not(.hard)').count(), 0);
+  await a.selectOption('#difficulty', 'All');
+  // Simulate a slow empty room lookup arriving after the host picks a problem.
+  let finishLookup;
+  const holdLookup = new Promise((resolve) => {
+    finishLookup = resolve;
+  });
+  await a.route(
+    '**/api/battles/current',
+    async (route) => {
+      const response = await route.fetch();
+      await holdLookup;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await visit(a, 'battles');
   await a.selectOption('#createBattle select', 'js-sum');
+  await snap(a, 'battles');
+  const lookup = a.waitForResponse((r) => r.url().endsWith('/api/battles/current'));
+  finishLookup();
+  await (await lookup).finished();
   await a.click('#createBattle button');
+  assert.match(await a.innerText('.battle-room'), /Sum of two numbers/);
   const code = await a.innerText('.battle-code');
   await b.goto(await a.inputValue('.invite'));
   assert.equal(await b.inputValue('#joinBattle input'), code);
@@ -66,7 +96,9 @@ try {
   await a.waitForSelector('#topSprint');
   await a.click('#topSprint');
   await a.click('[data-action=open-challenge]');
+  assert.equal(await a.innerText('.page-head h1'), 'Sum of two numbers');
   await snap(a, 'workspace');
+  assert.equal(await b.innerText('.page-head h1'), 'Sum of two numbers');
   await b.selectOption('#language', 'typescript');
   const source =
     'const nums: number[] = input.trim().split(/\\s+/).map(Number); console.log(nums[0]+nums[1]);';
@@ -79,7 +111,10 @@ try {
   await b.fill('#stdin', '8 9');
   await b.click('[data-action=run-examples]');
   await b.getByText('17', { exact: true }).waitFor();
+  const submitted = b.waitForResponse((response) => response.url().endsWith('/api/submissions'));
   await b.click('[data-action=submit-code]');
+  const result = await (await submitted).json();
+  assert.equal(result.status, 'Accepted', JSON.stringify(result));
   await b.waitForSelector('.result-panel.success');
   await b.waitForSelector('#trace .cell.lit');
   await snap(b, 'lesson');
@@ -104,6 +139,8 @@ try {
   await a.click('#createBattle button');
   await a.click('[data-action=leave-room]');
   await a.waitForSelector('#createBattle');
+  await a.click('[data-action=duel-ranks]');
+  await a.locator('.podium-card').filter({ hasText: '1 win' }).waitFor();
   await visit(a, 'challenges');
   await a.selectOption('#topic', 'Binary trees');
   assert.equal(await a.locator('.challenge-card').count(), 1);
@@ -114,6 +151,15 @@ try {
   await a.click('[data-action=prev]');
   await a.click('[data-action=quiz][data-value="5 6"]');
   await a.waitForSelector('.quiz-options .correct');
+  await visit(a, 'missions');
+  assert.match(await a.innerText('.mission-expanded'), /1 of 3 completed/);
+  await a.click('[data-action=mission][data-value=globe]');
+  assert.equal(await a.inputValue('#language'), 'typescript');
+  assert.equal(await a.locator('.quiz-options button:enabled').count(), 4);
+  await visit(b, 'missions');
+  assert.match(await b.innerText('.mission-expanded'), /1 of 1 completed/);
+  await visit(b, 'achievements');
+  assert.match(await b.innerText('.achievements-grid'), /Unlocked/);
   assert.deepEqual(errors, []);
   console.log('Desktop and phone browser sessions passed via ' + host);
 } finally {
