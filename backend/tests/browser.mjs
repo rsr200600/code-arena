@@ -1,3 +1,4 @@
+import { programs } from '../../judge/programs.mjs';
 import { chromium, devices } from 'playwright';
 import { createApp } from '../server.mjs';
 import { openDatabase } from '../db.mjs';
@@ -7,10 +8,12 @@ import { join } from 'node:path';
 
 const host = process.env.TEST_HOST || '127.0.0.1';
 const db = await openDatabase({ url: '', sqlitePath: ':memory:' });
-const app = await createApp({ db, judgeReady: false });
+const liveJudge = process.argv.includes('--judge');
+const app = await createApp({ db, judgeReady: liveJudge ? undefined : false });
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || 'msedge' });
 const errors = [];
-const snap = (p, name) => p.screenshot({ path: join(tmpdir(), 'arena-' + name + '.png') });
+const snap = (p, name) =>
+  p.screenshot({ animations: 'disabled', path: join(tmpdir(), 'arena-' + name + '.png') });
 async function page(name, device) {
   const p = await browser.newPage({ ...device, deviceScaleFactor: 1 });
   p.setDefaultTimeout(6000);
@@ -44,6 +47,16 @@ try {
   await new Promise((ok, fail) => app.server.once('error', fail).listen(0, host, ok));
   const a = await page('Nova', { viewport: { width: 1366, height: 850 } });
   const b = await page('Echo', devices['Pixel 7']);
+  await a.click('.hero-chip');
+  await snap(a, 'roster');
+  await a.click('[data-action=equip][data-value=rush]');
+  await a.waitForSelector('.avatar.mini.rush');
+  await a.reload();
+  await a.waitForSelector('.hero-fighter.rush');
+  await snap(a, 'rush');
+  await visit(b, 'profile');
+  await b.click('[data-action=equip][data-value=frost]');
+  await b.waitForSelector('.avatar.mini.frost');
   for (const id of [
     'challenges',
     'achievements',
@@ -92,6 +105,9 @@ try {
   await b.click('#joinBattle button');
   await b.click('[data-action=open-challenge]');
   await a.waitForSelector('#roomTimer');
+  await a.waitForSelector('.versus .face.frost');
+  await a.waitForSelector('.versus .face.rush');
+  await snap(a, 'versus');
   await a.reload();
   await a.waitForSelector('#topSprint');
   await a.click('#topSprint');
@@ -160,6 +176,38 @@ try {
   assert.match(await b.innerText('.mission-expanded'), /1 of 1 completed/);
   await visit(b, 'achievements');
   assert.match(await b.innerText('.achievements-grid'), /Unlocked/);
+  await visit(a, 'battles');
+  await visit(b, 'battles');
+  await Promise.all([a.click('[data-action=quick-match]'), b.click('[data-action=quick-match]')]);
+  await Promise.all([a.waitForSelector('.timer#roomTimer'), b.waitForSelector('.timer#roomTimer')]);
+  const problem = '.battle-room [data-action=open-challenge]';
+  assert.equal(await a.getAttribute(problem, 'data-value'), await b.getAttribute(problem, 'data-value'));
+  await snap(b, 'phone-match');
+  assert.equal(await b.locator('.invite').count(), 0);
+  b.once('dialog', (dialog) => dialog.accept());
+  await b.click('[data-action=leave-room]');
+  await a.waitForSelector('.modal');
+  assert.match(await a.innerText('.modal'), /nova won/i);
+  if (liveJudge) {
+    await a.click('.modal .primary');
+    await visit(a, 'challenges');
+    await a.selectOption('#topic', 'Arithmetic');
+    await a.click('[data-value=js-sum]');
+    for (const [lang, program] of Object.entries(programs)) {
+      await a.selectOption('#language', lang);
+      assert.equal(await a.isEnabled('[data-action=run-examples]'), true, lang + ' disabled');
+      await a.locator('.cm-content').focus();
+      await a.keyboard.press('Control+a');
+      await a.keyboard.insertText(program);
+      const run = a.waitForResponse((r) => r.url().endsWith('/api/run'), { timeout: 90000 });
+      await a.click('[data-action=run-examples]');
+      const preview = await (await run).json();
+      assert.equal(preview.status, 'Accepted', lang + ': ' + (preview.status || preview.error));
+      await a.waitForSelector('.result-panel.success');
+      assert.equal(preview.examples[0].output.trim(), '5');
+      console.log(lang, 'passed in the desktop editor');
+    }
+  }
   assert.deepEqual(errors, []);
   console.log('Desktop and phone browser sessions passed via ' + host);
 } finally {

@@ -85,3 +85,8 @@ CREATE TABLE IF NOT EXISTS daily_checks (
   language TEXT NOT NULL REFERENCES languages(slug), answered_at BIGINT NOT NULL,
   PRIMARY KEY(user_id,day,question_id)
 );
+
+CREATE TABLE IF NOT EXISTS player_style (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  fighter TEXT NOT NULL
+);

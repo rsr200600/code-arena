@@ -1,10 +1,8 @@
 import { Worker } from 'node:worker_threads';
 const ids = {
-  typescript: () => Number(process.env.JUDGE0_TYPESCRIPT_ID || 74),
   python: () => Number(process.env.JUDGE0_PYTHON_ID || 71),
   c: () => Number(process.env.JUDGE0_C_ID || 50),
   cpp: () => Number(process.env.JUDGE0_CPP_ID || 54),
-  javascript: () => Number(process.env.JUDGE0_JAVASCRIPT_ID || 63),
   java: () => Number(process.env.JUDGE0_JAVA_ID || 62),
 };
 const normalize = (s) =>
@@ -18,24 +16,41 @@ const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
 const unb64 = (s) => Buffer.from(s || '', 'base64').toString('utf8');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export const judgeConfigured = () => Boolean(process.env.JUDGE0_URL);
-export async function runJudge({ source, language, tests, showOutput = false }) {
+function judgeClient() {
   const base = (process.env.JUDGE0_URL || '').replace(/\/+$/, '');
-  if (!base || !ids[language]) throw new Error('Judge is not configured');
+  if (!base) throw Error('Set JUDGE0_URL or run npm run judge:setup first.');
   const url = new URL(base);
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Invalid Judge0 URL');
   const headers = { 'Content-Type': 'application/json' };
   if (process.env.JUDGE0_API_KEY)
     headers[process.env.JUDGE0_KEY_HEADER || 'X-Auth-Token'] = process.env.JUDGE0_API_KEY;
-  const request = async (path, options = {}) => {
+  if (url.hostname.endsWith('.p.rapidapi.com')) headers['X-RapidAPI-Host'] = url.hostname;
+  return async (path, options = {}) => {
     const res = await fetch(base + path, {
       ...options,
       headers,
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(path === '/languages' ? 2500 : 12000),
       redirect: 'error',
     });
-    if (!res.ok) throw new Error('Judge rejected the request');
+    if (!res.ok) throw new Error('Judge0 returned HTTP ' + res.status);
+    // Multi-region Judge0 endpoints require polling in the region that owns the job.
+    const region = res.headers?.get('X-Judge0-Region');
+    if (region) headers['X-Judge0-Region'] = region;
     return res.json();
   };
+}
+
+export const remoteLanguages = ['python', 'c', 'cpp', 'java'];
+export async function availableLanguages() {
+  if (!judgeConfigured()) return localLanguages;
+  const list = await judgeClient()('/languages');
+  if (!Array.isArray(list)) throw Error('Unexpected Judge0 language catalog');
+  return [...localLanguages, ...remoteLanguages.filter((l) => list.some((entry) => entry.id === ids[l]()))];
+}
+
+export async function runJudge({ source, language, tests, showOutput = false }) {
+  if (!remoteLanguages.includes(language)) throw new Error('Unsupported Judge0 language');
+  const request = judgeClient();
   let passed = 0,
     elapsedMs = 0,
     memoryKb = 0;
@@ -60,8 +75,8 @@ export async function runJudge({ source, language, tests, showOutput = false }) 
         stdin: b64(test.input),
         cpu_time_limit: 2,
         wall_time_limit: 5,
-        memory_limit: 128000,
-        max_processes_and_or_threads: 8,
+        memory_limit: language === 'java' ? 262144 : 128000,
+        max_processes_and_or_threads: language === 'java' ? 64 : 8,
         max_file_size: 1024,
         enable_network: false,
       }),

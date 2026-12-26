@@ -12,14 +12,21 @@ import { openDatabase } from './db.mjs';
 import { seed } from './seed.mjs';
 import { languages as catalog } from '../database/seed-data.mjs';
 const slugs = catalog.map((l) => l.slug);
-import { grade, localLanguages, judgeConfigured } from './judge.mjs';
+import { grade, localLanguages, judgeConfigured, availableLanguages } from './judge.mjs';
 const scryptAsync = promisify(scrypt);
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DAY = 86400000,
   COOKIE = 'codearena_session';
 const hashToken = (t) => createHash('sha256').update(t).digest('hex');
 const err = (status, message) => Object.assign(new Error(message), { status });
-const publicUser = (u) => ({ id: u.id, name: u.name, handle: u.handle, email: u.email, role: u.role });
+const publicUser = (u) => ({
+  id: u.id,
+  name: u.name,
+  handle: u.handle,
+  email: u.email,
+  role: u.role,
+  fighter: u.fighter || 'blaze',
+});
 const clean = (v, max = 100) => (typeof v === 'string' && v.trim().length <= max ? v.trim() : '');
 const tokenValue = (req) =>
   req.headers.cookie
@@ -196,15 +203,16 @@ async function rank(db, lang = 'all', period = 'all') {
   }
   const extra = conditions.length ? ' AND ' + conditions.join(' AND ') : '';
   const rows = await db.all(
-    'SELECT u.id,u.handle,u.name,COUNT(s.question_id) AS solved,COALESCE(SUM(s.xp),0) AS xp,MAX(s.solved_at) AS achieved FROM users u LEFT JOIN solves s ON s.user_id=u.id' +
+    'SELECT u.id,u.handle,u.name,p.fighter,COUNT(s.question_id) AS solved,COALESCE(SUM(s.xp),0) AS xp,MAX(s.solved_at) AS achieved FROM users u LEFT JOIN player_style p ON p.user_id=u.id LEFT JOIN solves s ON s.user_id=u.id' +
       extra +
-      ' GROUP BY u.id,u.handle,u.name HAVING COUNT(s.question_id)>0 ORDER BY COUNT(s.question_id) DESC,COALESCE(SUM(s.xp),0) DESC,COALESCE(MAX(s.solved_at),9223372036854775807) ASC,u.handle ASC LIMIT 200',
+      ' GROUP BY u.id,u.handle,u.name,p.fighter HAVING COUNT(s.question_id)>0 ORDER BY COUNT(s.question_id) DESC,COALESCE(SUM(s.xp),0) DESC,COALESCE(MAX(s.solved_at),9223372036854775807) ASC,u.handle ASC LIMIT 200',
     args,
   );
   return rows.map((p, i) => ({
     id: p.id,
     handle: p.handle,
     name: p.name,
+    fighter: p.fighter,
     solved: toNum(p.solved),
     xp: toNum(p.xp),
     rank: i + 1,
@@ -298,8 +306,49 @@ async function getStats(db, user) {
     submissions,
   };
 }
+// Private codes are hexadecimal. A separate prefix keeps quick matches out of code-based joins.
+const queueTTL = 60000;
+async function quickMatch(db, user) {
+  const now = Date.now();
+  await db.run(
+    "UPDATE battles SET status='expired' WHERE status='waiting' AND code LIKE 'Q%' AND created_at<=?",
+    [now - queueTTL],
+  );
+  const current = await db.get(
+    "SELECT * FROM battles WHERE (host_id=? OR guest_id=?) AND (status='waiting' OR (status='active' AND ends_at>?)) ORDER BY created_at DESC LIMIT 1",
+    [user.id, user.id, now],
+  );
+  if (current) return roomInfo(db, current, user);
+  const waiting = await db.get(
+    "SELECT id FROM battles WHERE status='waiting' AND code LIKE 'Q%' AND host_id<>? ORDER BY created_at LIMIT 1",
+    [user.id],
+  );
+  if (waiting) {
+    const claim = await db.run(
+      "UPDATE battles SET guest_id=?,status='active',started_at=?,ends_at=? WHERE id=? AND status='waiting' AND guest_id IS NULL",
+      [user.id, now, now + 600000, waiting.id],
+    );
+    if (claim.changes)
+      return roomInfo(db, await db.get('SELECT * FROM battles WHERE id=?', [waiting.id]), user);
+  }
+  const choices = (await db.all("SELECT id FROM questions WHERE difficulty='Easy' ORDER BY RANDOM()")).filter(
+    (q) => !isPlaceholder(q.id),
+  );
+  if (!choices.length) throw err(409, 'No matchmaking challenges available.');
+  const id = randomUUID();
+  await db.run(
+    "INSERT INTO battles(id,code,question_id,host_id,status,created_at) VALUES(?,?,?,?,'waiting',?)",
+    [id, 'Q' + randomBytes(4).toString('hex').slice(0, 7).toUpperCase(), choices[0].id, user.id, now],
+  );
+  return roomInfo(db, await db.get('SELECT * FROM battles WHERE id=?', [id]), user);
+}
 async function roomInfo(db, room, user) {
   let b = room;
+  const quick = b.code.startsWith('Q');
+  if (quick && b.status === 'waiting' && Number(b.created_at) + queueTTL <= Date.now()) {
+    await db.run("UPDATE battles SET status='expired' WHERE id=? AND status='waiting'", [b.id]);
+    b = await db.get('SELECT * FROM battles WHERE id=?', [b.id]);
+  }
   if (b.status === 'active' && Number(b.ends_at) <= Date.now()) {
     await db.run("UPDATE battles SET status='expired' WHERE id=? AND status='active' AND winner_id IS NULL", [
       b.id,
@@ -307,19 +356,45 @@ async function roomInfo(db, room, user) {
     b = await db.get('SELECT * FROM battles WHERE id=?', [b.id]);
   }
   if (b.host_id !== user.id && b.guest_id !== user.id) throw err(403, 'Not a battle member');
-  const players = await db.all('SELECT id,handle FROM users WHERE id=? OR id=?', [b.host_id, b.guest_id]);
-  return { ...b, players, serverTime: Date.now() };
+  const players = await db.all(
+    'SELECT u.id,u.handle,p.fighter FROM users u LEFT JOIN player_style p ON p.user_id=u.id WHERE u.id=? OR u.id=?',
+    [b.host_id, b.guest_id],
+  );
+  return {
+    ...b,
+    quick,
+    ...(quick && b.status === 'waiting'
+      ? { question_id: null, searchDeadline: Number(b.created_at) + queueTTL }
+      : {}),
+    players,
+    serverTime: Date.now(),
+  };
 }
-export async function createApp({ db: provided, judge = grade, judgeReady = judgeConfigured() } = {}) {
+export async function createApp({ db: provided, judge = grade, judgeReady } = {}) {
   const db = provided || (await openDatabase());
   await seed(db);
   const limit = limitStore(),
     inFlight = new Set();
+  // Serialize simultaneous arrivals on this server. The conditional UPDATE protects the room across processes.
+  let matchmaking = Promise.resolve();
+  let expires = 0,
+    catalogRequest;
+  function runnableLanguages() {
+    if (judgeReady !== undefined) return judgeReady ? slugs : localLanguages;
+    if (!catalogRequest || Date.now() >= expires) {
+      expires = Date.now() + 30000;
+      catalogRequest = availableLanguages().catch(() => {
+        expires = Date.now() + 5000;
+        return localLanguages;
+      });
+    }
+    return catalogRequest;
+  }
   async function current(req) {
     const token = tokenValue(req);
     if (!token || !/^\w{64}$/.test(token)) return null;
     return await db.get(
-      'SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>?',
+      'SELECT u.*,p.fighter FROM sessions s JOIN users u ON u.id=s.user_id LEFT JOIN player_style p ON p.user_id=u.id WHERE s.token_hash=? AND s.expires_at>?',
       [hashToken(token), Date.now()],
     );
   }
@@ -347,8 +422,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
         return json(res, 200, {
           ok: true,
           database: db.kind,
-          runnable: judgeReady ? slugs : localLanguages,
-          judgeConfigured: judgeReady,
+          runnable: await runnableLanguages(),
+          judgeConfigured: judgeReady ?? judgeConfigured(),
         });
       if (path === '/api/auth/register' && method === 'POST') {
         limit('auth:' + ip, 12, 10 * 60000);
@@ -427,8 +502,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
           languages: catalog,
           stats,
           rankings: Object.fromEntries(entries),
-          judgeConfigured: judgeReady,
-          runnable: judgeReady ? slugs : localLanguages,
+          judgeConfigured: judgeReady ?? judgeConfigured(),
+          runnable: await runnableLanguages(),
           database: db.kind,
         });
       }
@@ -437,7 +512,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
         const period = url.searchParams.get('period') || 'all';
         if (!['all', 'week'].includes(period)) throw err(400, 'Invalid period');
         const rows = await db.all(
-          "SELECT u.handle,u.id,COUNT(*) AS wins FROM battles b JOIN users u ON b.winner_id=u.id WHERE b.status='finished' AND b.started_at>=? GROUP BY u.id,u.handle ORDER BY COUNT(*) DESC,u.handle ASC LIMIT 200",
+          "SELECT u.handle,u.id,p.fighter,COUNT(*) AS wins FROM battles b JOIN users u ON b.winner_id=u.id LEFT JOIN player_style p ON p.user_id=u.id WHERE b.status='finished' AND b.started_at>=? GROUP BY u.id,u.handle,p.fighter ORDER BY COUNT(*) DESC,u.handle ASC LIMIT 200",
           [period === 'week' ? Date.now() - 7 * DAY : 0],
         );
         return json(res, 200, { players: rows.map((p, i) => ({ ...p, rank: i + 1, wins: Number(p.wins) })) });
@@ -450,6 +525,15 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
             url.searchParams.get('period') || 'all',
           ),
         });
+      if (path === '/api/fighter' && method === 'PUT') {
+        const { fighter } = await body(req);
+        if (!['blaze', 'rush', 'frost', 'ronin'].includes(fighter)) throw err(400, 'Unknown fighter.');
+        await db.run(
+          'INSERT INTO player_style(user_id,fighter) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET fighter=excluded.fighter',
+          [user.id, fighter],
+        );
+        return json(res, 200, { fighter });
+      }
       if (path === '/api/profile' && method === 'PUT') {
         const b = await body(req),
           name = clean(b.name, 40),
@@ -524,7 +608,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
           throw err(400, 'Invalid problem or source (max 30,000 characters).');
         if (b.language !== undefined) q.language = b.language;
         if (!slugs.includes(q.language)) throw err(400, 'Unknown language');
-        if (!judgeReady && !localLanguages.includes(q.language))
+        if (!(await runnableLanguages()).includes(q.language))
           throw err(503, 'Choose JavaScript or TypeScript to run locally.');
         const tests = await db.all(
           'SELECT input,expected FROM test_cases WHERE question_id=? AND hidden=0 ORDER BY id',
@@ -571,7 +655,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
           throw err(400, 'Invalid problem or source (max 30,000 characters).');
         if (b.language !== undefined) q.language = b.language;
         if (!slugs.includes(q.language)) throw err(400, 'Unknown language');
-        if (!judgeReady && !localLanguages.includes(q.language))
+        if (!(await runnableLanguages()).includes(q.language))
           throw err(503, 'Choose JavaScript or TypeScript to run locally.');
         let battle = null;
         if (b.battleId) {
@@ -643,6 +727,12 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
           inFlight.delete(user.id);
         }
       }
+      if (path === '/api/battles/quick' && method === 'POST') {
+        await body(req);
+        const pairing = matchmaking.then(() => quickMatch(db, user));
+        matchmaking = pairing.catch(() => {});
+        return json(res, 200, { room: await pairing });
+      }
       if (path === '/api/battles' && method === 'POST') {
         const b = await body(req),
           q = await db.get('SELECT id FROM questions WHERE id=?', [String(b.questionId || '')]);
@@ -661,7 +751,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady = judg
         const b = await body(req),
           code = clean(b.code, 8).toUpperCase(),
           room = await db.get('SELECT * FROM battles WHERE code=?', [code]);
-        if (!room) throw err(404, 'Room not found.');
+        if (!room || room.code.startsWith('Q')) throw err(404, 'Room not found.');
         if (isPlaceholder(room.question_id)) throw err(409, 'This challenge is retired.');
         if (room.host_id === user.id || room.guest_id === user.id)
           return json(res, 200, { room: await roomInfo(db, room, user) });

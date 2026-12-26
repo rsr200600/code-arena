@@ -13,6 +13,9 @@
     "test": "node --test backend/tests/*.test.mjs",
     "db:seed": "node --env-file-if-exists=.env backend/seed.mjs",
     "lan": "node --env-file-if-exists=.env backend/server.mjs --lan",
+    "judge:setup": "node judge/configure.mjs",
+    "judge:check": "node --env-file-if-exists=.env judge/check.mjs",
+    "test:browser:judge": "node --env-file-if-exists=.env backend/tests/browser.mjs --judge",
     "test:browser": "node backend/tests/browser.mjs"
   },
   "optionalDependencies": {

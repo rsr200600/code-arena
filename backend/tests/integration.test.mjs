@@ -50,6 +50,9 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   assert.equal(a.status, 200);
   assert.equal(b.status, 200);
   assert.ok(a.cookie);
+  assert.equal((await request('/fighter', 'PUT', { fighter: 'bogus' }, a.cookie)).status, 400);
+  assert.equal((await request('/fighter', 'PUT', { fighter: 'rush' }, a.cookie)).status, 200);
+  assert.equal((await request('/fighter', 'PUT', { fighter: 'frost' }, b.cookie)).status, 200);
   assert.equal(a.data.user.role, 'player');
   assert.equal((await register('Again', 'rohit', 'x@example.test')).status, 409);
   const login = await request('/auth/login', 'POST', {
@@ -60,6 +63,7 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   const bad = await request('/auth/login', 'POST', { email: 'rohit@example.test', password: 'wrong' });
   assert.equal(bad.status, 401);
   let boot = (await request('/bootstrap', 'GET', undefined, a.cookie)).data;
+  assert.equal(boot.user.fighter, 'rush');
   assert.equal(boot.questions.length, 20);
   assert.equal(boot.stats.solved, 0);
   assert.ok(boot.questions.every((q) => !q.solution));
@@ -165,6 +169,7 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   const rankings = await request('/leaderboard?language=python&period=week', 'GET', undefined, a.cookie);
   assert.equal(rankings.data.players[0].id, a.data.user.id);
   assert.equal(rankings.data.players[0].solved, 1);
+  assert.equal(rankings.data.players[0].fighter, 'rush');
   assert.deepEqual((await request('/leaderboard?language=c', 'GET', undefined, a.cookie)).data.players, []);
   assert.equal(
     rankings.data.players.some((p) => p.id === b.data.user.id),
@@ -172,6 +177,19 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   );
   let room = (await request('/battles', 'POST', { questionId: 'c-prime' }, a.cookie)).data.room;
   assert.equal(room.status, 'waiting');
+  const queue = async (cookie) => (await request('/battles/quick', 'POST', {}, cookie)).data.room;
+  const isolated = await queue(b.cookie);
+  assert.equal(isolated.status, 'waiting');
+  assert.notEqual(isolated.id, room.id);
+  assert.equal(isolated.quick, true);
+  assert.equal((await queue(b.cookie)).id, isolated.id);
+  assert.equal((await request('/battles/join', 'POST', { code: isolated.code }, a.cookie)).status, 404);
+  assert.equal((await request('/battles/' + isolated.id, 'GET', undefined, a.cookie)).status, 403);
+  await db.run('UPDATE battles SET created_at=? WHERE id=?', [Date.now() - 61000, isolated.id]);
+  assert.equal(
+    (await request('/battles/' + isolated.id, 'GET', undefined, b.cookie)).data.room.status,
+    'expired',
+  );
   room = (await request('/battles/join', 'POST', { code: room.code }, b.cookie)).data.room;
   assert.equal(room.status, 'active');
   const battle = await request(
@@ -193,6 +211,14 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   const forfeited = (await request('/battles/' + rematch.id + '/leave', 'POST', {}, a.cookie)).data.room;
   assert.equal(forfeited.winner_id, b.data.user.id);
   assert.equal((await request('/duels', 'GET', undefined, b.cookie)).data.players[0].wins, 2);
+  assert.equal((await request('/duels', 'GET', undefined, b.cookie)).data.players[0].fighter, 'frost');
+  const [left, right] = await Promise.all([queue(a.cookie), queue(b.cookie)]);
+  assert.equal(left.id, right.id);
+  const active = (await request('/battles/current', 'GET', undefined, b.cookie)).data.room;
+  assert.equal(active.status, 'active');
+  assert.deepEqual(active.players.map((p) => p.fighter).sort(), ['frost', 'rush']);
+  assert.ok(active.players.every((p) => !('email' in p)));
+  assert.equal((await queue(b.cookie)).id, active.id);
   assert.equal((await request('/admin/questions', 'POST', {}, a.cookie)).status, 403);
   assert.equal(
     (await request('/profile', 'PUT', { name: 'Rohit Singh', handle: 'rohit' }, a.cookie)).status,

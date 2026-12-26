@@ -2,7 +2,7 @@
 
 Practice programming, work through animated examples and play a ten-minute duel with another player. Run commands in the **repository root**. The nested `CodeArena/` directory is an older snapshot.
 
-[Dashboard preview](docs/dashboard.png) · [Battle Zone preview](docs/battle-zone.png)
+[Dashboard preview](docs/dashboard.png) · [Battle Zone preview](docs/battle-zone.png) · [Fighter selection](docs/fighters.png) · [Mobile duel](docs/duel.png)
 
 ## Start the app
 
@@ -15,7 +15,7 @@ npm start
 
 Open [CodeArena](http://127.0.0.1:3000) and create a player account. The server serves the frontend, bundles CodeMirror on the first request and initializes SQLite at `database/codearena.sqlite`. Sessions, drafts, submissions, scores, quizzes and battles persist there. Keep the database and `.env` private.
 
-For development use `npm run dev`. To configure a different port or database, copy `.env.example` to `.env` before starting. The [health endpoint](http://127.0.0.1:3000/api/health) shows the selected database and runnable languages. The field `judgeConfigured` refers to the optional remote Judge0 connection.
+For development use `npm run dev`. To configure a different port or database, copy `.env.example` to `.env` before starting. The [health endpoint](http://127.0.0.1:3000/api/health) shows the selected database and runnable languages. `judgeConfigured` reports configuration. `runnable` checks the Judge0 language catalog and lists the languages available to the editor.
 
 ## Play on a private network
 
@@ -23,6 +23,10 @@ For development use `npm run dev`. To configure a different port or database, co
 2. Sign in with different accounts. In Battle Zone, create a room. Share its link or eight-character code. The link fills in the code for the other player.
 3. The second player selects Join room. Open the battle challenge on both devices. A complete submission passing all tests before the deadline wins. Runs and practice checks do not decide the winner. Forfeiting gives the other player the win. Rooms refresh every three seconds and active rooms resume after a reload.
 4. Check the Duel wins tab on the leaderboard. Its seven-day window uses room start time.
+
+For automatic pairing, both players choose **Quick match** in Battle Zone. The server pairs waiting players in arrival order and reveals a random easy challenge once both are in. Searches expire after 60 seconds. Leave the queue to cancel early. A private room never enters the queue.
+
+Choose **My Profile** or the fighter name on the dashboard to equip Blaze (amber), Rush (pink), Frost (blue) or Ronin (gold). The selection follows your account across devices, the two leaderboards and Battle Zone. Fighters have identical scoring rules.
 
 If the second device cannot reach the host, check private-network firewall access and Wi-Fi client isolation. LAN mode uses HTTP. Use test passwords on a trusted network. Bind to loopback with `npm start` for solo use. This development server is not a public deployment.
 
@@ -39,7 +43,17 @@ console.log(a + b)
 
 The local runtime exposes no host filesystem or network API. Its `require('fs').readFileSync(0, 'utf8')` compatibility shim returns only the provided input. Limits include 16 MiB of guest memory, 1.2 seconds per case, 8 seconds per submission and four concurrent local workers. The server permits 12 run or submit requests per user per minute. These limits are intended for small trusted groups.
 
-For Python, C, C++ and Java, configure a separately secured Judge0 service in `.env`. Set `JUDGE0_URL`, any API key and header, and verify the four language IDs using that instance’s `/languages` endpoint. Enforce isolation, disabled network access, resource quotas and process limits on the judge. Restart the app and run an example in each language to verify connectivity. A configured URL alone does not verify service health. JavaScript and TypeScript always run locally.
+### Python, C, C++ and Java
+
+Use a private Judge0 instance. The included Compose stack runs Judge0 CE 1.13.1, PostgreSQL and Redis. Its workers need privileged containers and Linux cgroups v1 with memory and CPU accounting. Use a dedicated isolated Linux VM without sensitive files, host mounts or access to other services. Keep the judge off the public internet. The web server alone should be accessible to LAN players.
+
+1. Run `npm run judge:setup` in the project root on the app machine. This writes `judge/judge0.conf` and updates only the Judge0 connection settings in `.env`. Both files contain secrets and are ignored by Git. Save the pair together. Re-running reuses the credentials. Skip this step if you already have a judge and set `JUDGE0_URL` and its authentication in `.env` yourself.
+2. Put `judge/compose.yaml` and `judge/judge0.conf` together in a private directory inside the Linux VM. The container user needs read access to the configuration. Use a directory accessible only to the VM administrator. Run `docker compose up -d` there. The first pull is several GB. The database and Redis have no published ports. Avoid sharing raw container logs because the upstream entrypoint prints its environment.
+3. The default port is 2358 on the VM loopback interface. Forward it to loopback on the app machine, e.g. `ssh -N -L 2358:127.0.0.1:2358 user@judge-vm`. To use a different local tunnel port set `JUDGE_LOCAL_PORT` when running setup. Keep `JUDGE_BIND` at its default except for an isolated guest interface behind host-only forwarding.
+4. After startup run `npm run judge:check` on the app machine. This runs four real programs through the app using a temporary database. It checks stdin, stdout, ranked scores, compilation errors and wrong answers. Start or restart the app and reload the page. If using a different Judge0 version, match the IDs in `.env.example` to the instance’s `/languages` catalog.
+5. To stop the stack use `docker compose stop` in the VM. JavaScript and TypeScript remain local. The app caches the language catalog for up to 30 seconds. A working catalog alone does not guarantee a healthy worker. Use the execution check to confirm.
+
+Judge0 receives source and test inputs. Use a service you control and protect its database and logs. The supplied configuration disables network access for submissions, callbacks, additional files and custom command arguments. This is a development setup for trusted groups.
 
 ## Progress and storage
 
@@ -54,3 +68,5 @@ For Python, C, C++ and Java, configure a separately secured Judge0 service in `.
 `npm test` runs API and persistence checks, real local judge tests for all reference solutions, timeout and diagnostic checks, and a simulated Judge0 adapter test.
 
 `npm run test:browser` runs two Playwright browser contexts against a temporary in-memory database. It uses installed Microsoft Edge by default. Set `BROWSER_CHANNEL=chrome` for Chrome or `BROWSER_CHANNEL=chromium` for installed Playwright Chromium. Set `TEST_HOST` to the host’s private IPv4 address to exercise that network interface. Phone emulation checks mobile layout and interaction on the same machine. Use two physical devices to verify Wi-Fi and firewall behavior.
+
+`npm run test:browser:judge` extends the browser suite with live Python, C, C++ and Java runs in the editor. Run it after `npm run judge:check`.

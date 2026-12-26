@@ -111,13 +111,32 @@ const user = () => data.user,
   stats = () => data.stats;
 const challenges = () => data.questions;
 const rankData = () => (rankPeriod === 'week' ? weeklyRanks : data.rankings[rankLang] || []);
-const initials = (s) => s.slice(0, 2).toUpperCase();
+
 const nextXP = (x) => [500, 1500, 3000, 5000, 10000].find((n) => x < n) || Math.ceil((x + 1) / 10000) * 10000;
+const fighters = { blaze: 'Blaze', rush: 'Rush', frost: 'Frost', ronin: 'Ronin' };
+const fighterId = (p) => (Object.hasOwn(fighters, p?.fighter) ? p.fighter : 'blaze');
+function portrait(player, cls = 'rank-avatar') {
+  const id = fighterId(player);
+  return `<div class="${cls} fighter ${id}" title="${fighters[id]}"></div>`;
+}
+function roster() {
+  return `<section class="roster"><h2>Choose your fighter</h2>
+ <div class="lineup">${Object.entries(fighters)
+   .map(
+     ([
+       id,
+       name,
+     ]) => `<button data-action="equip" data-value="${id}" aria-pressed="${id === fighterId(user())}">
+ ${portrait({ fighter: id }, 'portrait')}<strong>${name}</strong>${id === fighterId(user()) ? '<small>Equipped</small>' : ''}</button>`,
+   )
+   .join('')}</div></section>`;
+}
 function setHeader() {
   const u = user(),
     s = stats();
   document.querySelector('#headerName').textContent = u.name;
-  document.querySelector('.avatar.mini span').textContent = u.name.slice(0, 1).toUpperCase();
+  document.body.dataset.fighter = fighterId(u);
+  document.querySelector('.avatar.mini').className = 'avatar mini fighter ' + fighterId(u);
   document.querySelector('#headerTier').textContent = s.tier;
   document.querySelector('#sideTier').textContent = s.tier + ' League';
   document.querySelector('#sideXP').textContent = nf(s.totalXP) + ' XP';
@@ -193,6 +212,7 @@ function authForm(error = '') {
   );
 }
 function showAuth(error = '') {
+  delete document.body.dataset.fighter;
   stopTrace();
   editor?.destroy();
   editor = null;
@@ -264,9 +284,9 @@ function rankRow(p) {
     (p.id === user().id ? 'me' : '') +
     '"><span class="rank-no">' +
     String(p.rank).padStart(2, '0') +
-    '</span><div class="rank-avatar">' +
-    E(initials(p.handle)) +
-    '</div><div class="rank-info"><strong>' +
+    '</span>' +
+    portrait(p) +
+    '<div class="rank-info"><strong>' +
     E(p.handle) +
     (p.id === user().id ? ' (You)' : '') +
     '</strong><small>' +
@@ -515,11 +535,11 @@ function dashboard() {
         (live ? 'Return to duel' : 'Challenge a friend') +
         '</button>',
     ) +
-    `<div class="upper-grid"><section class="hero"><div class="hero-art"></div><div class="hero-content">
+    `<div class="upper-grid"><section class="hero"><div class="hero-art"></div>${portrait(user(), 'hero-fighter')}<div class="hero-content">
  <div class="eyebrow">${pool.length ? (s.drafts[featured.id] !== undefined ? 'In progress' : 'Up next') : 'Practice again'} &nbsp; / &nbsp; +${featured.xp} XP</div>
  <h2>${E(featured.title)}</h2><p>${E(featured.topic)} · ${featured.difficulty}</p>
  <button class="primary" data-action="open-challenge" data-value="${E(featured.id)}">${icon('play')} ${s.drafts[featured.id] !== undefined ? 'Resume draft' : 'Start challenge'}</button></div>
- <div class="hero-chip">${icon('shield')} ${E(s.tier)} League</div></section>${rankWidget()}</div>
+ <button class="hero-chip" data-go="profile" aria-label="Change fighter">${fighters[fighterId(user())]} ${icon('chevron')}</button></section>${rankWidget()}</div>
  <div class="stats-grid">${stat('Total XP', nf(s.totalXP), 'bolt', '#ffbd48')}${stat('Problems cleared', progress + ' / ' + challenges().length, 'checkcircle', '#62e0ae')}${stat('Day streak', s.streak, 'flame', '#ffb865')}${stat('Global rank', global ? '#' + global : '—', 'trophy', '#74b7fa')}</div>
  <div class="mid-grid"><section class="arena-group">
  <div class="section-title"><h2>${icon('code')} Programming arenas</h2><button class="text-btn" data-action="open-language" data-value="all">All challenges ${icon('chevron')}</button></div>
@@ -601,7 +621,7 @@ function challengeListHtml() {
 }
 function challengePage() {
   return (
-    title('Challenges', 'Pick a topic and editor language. Run JavaScript or TypeScript on every problem.') +
+    title('Challenges', 'Choose a problem. Run it in ' + data.runnable.map(label).join(', ') + '.') +
     '<div class="page-toolbar"><div class="segment">' +
     tabs(challengeLang, 'challenge-lang', 'Auto') +
     '</div><select class="control" id="topic" aria-label="Topic"><option value="">All topics</option>' +
@@ -643,7 +663,7 @@ function leaderboardPage() {
    .slice(0, 3)
    .map(
      (p) => `<div class="card podium-card"><span class="medal">#${p.rank}</span>
- <div class="rank-avatar">${E(initials(p.handle))}</div><h3>${E(p.handle)}</h3>
+ ${portrait(p)}<h3>${E(p.handle)}</h3>
  <p>${duelBoard ? p.wins + (p.wins === 1 ? ' win' : ' wins') : p.solved + ' solved · ' + nf(p.xp) + ' XP'}</p></div>`,
    )
    .join('')}</div>
@@ -652,7 +672,7 @@ function leaderboardPage() {
    .map(
      (
        p,
-     ) => `<tr class="${p.id === user().id ? 'me' : ''}"><td><strong>#${p.rank}</strong></td><td><div class="player-cell"><div class="rank-avatar">${E(initials(p.handle))}</div>${E(p.handle)}${p.id === user().id ? ' (You)' : ''}</div></td>
+     ) => `<tr class="${p.id === user().id ? 'me' : ''}"><td><strong>#${p.rank}</strong></td><td><div class="player-cell">${portrait(p)}${E(p.handle)}${p.id === user().id ? ' (You)' : ''}</div></td>
  ${duelBoard ? '<td>' + p.wins + '</td>' : '<td>' + p.solved + '</td><td>' + nf(p.xp) + '</td>'}</tr>`,
    )
    .join('')}</tbody></table>
@@ -775,9 +795,10 @@ function profilePage() {
     s = stats();
   return (
     title('Player profile', 'Manage your account and view your progress.') +
-    '<div class="profile-layout"><section class="card"><div class="profile-intro"><div class="avatar">' +
-    E(u.name.slice(0, 1).toUpperCase()) +
-    '</div><div><h3>' +
+    roster() +
+    '<div class="profile-layout"><section class="card"><div class="profile-intro">' +
+    portrait(u, 'avatar') +
+    '<div><h3>' +
     E(u.name) +
     '</h3><p>@' +
     E(u.handle) +
@@ -818,9 +839,8 @@ function setRoom(value) {
   if (value?.serverTime) serverOffset = Number(value.serverTime) - Date.now();
 }
 function countdown() {
-  return room?.ends_at
-    ? Math.max(0, Math.ceil((Number(room.ends_at) - (Date.now() + serverOffset)) / 1000))
-    : 0;
+  const deadline = room?.ends_at || room?.searchDeadline;
+  return deadline ? Math.max(0, Math.ceil((Number(deadline) - (Date.now() + serverOffset)) / 1000)) : 0;
 }
 function timeFmt(s) {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
@@ -830,21 +850,31 @@ function battlePage() {
   let roomHtml = '';
   if (room) {
     roomHtml =
-      '<section class="card battle-room"><h2>Private battle room</h2><div class="battle-code">' +
-      E(room.code) +
-      '</div>' +
-      (room.status === 'waiting'
+      '<section class="card battle-room"><h2>' +
+      (room.quick ? 'Quick match' : 'Private battle room') +
+      '</h2>' +
+      (!room.quick && room.status === 'waiting'
+        ? '<div class="battle-code">' + E(room.code) + '</div>'
+        : '') +
+      (room.status === 'waiting' && !room.quick
         ? '<p class="muted">Share this link with your opponent on the same network.</p><input readonly aria-label="Room link" class="control invite" value="' +
           E(location.origin + '/?join=' + room.code) +
           '">'
         : '') +
       '<p>' +
-      E(q?.title || 'Challenge') +
+      E(q?.title || (room.quick ? 'Random easy challenge' : 'Challenge')) +
       ' · ' +
       'Any available language' +
-      '</p><p>' +
-      room.players.map((p) => E(p.handle)).join(' vs ') +
-      '</p><span class="pill">' +
+      '</p><div class="versus">' +
+      [room.host_id, room.guest_id]
+        .map((id) => {
+          const player = room.players.find((p) => p.id === id);
+          return player
+            ? `<div>${portrait(player, 'face')}<strong>${E(player.handle)}</strong></div>`
+            : '<div><div class="face seeking">?</div><strong>Searching</strong></div>';
+        })
+        .join('<em>VS</em>') +
+      '</div><span class="pill">' +
       E(room.status) +
       '</span>' +
       (room.status === 'active'
@@ -858,8 +888,12 @@ function battlePage() {
         : room.status === 'finished'
           ? '<p>Winner: ' + E(room.players.find((p) => p.id === room.winner_id)?.handle || 'Unknown') + '</p>'
           : room.status === 'expired'
-            ? '<p>Time expired. No accepted winner.</p>'
-            : '<p>Waiting for your opponent to join.</p>') +
+            ? room.quick && !room.guest_id
+              ? '<p>No match found. Queue again or invite a friend.</p>'
+              : '<p>Time expired. No accepted winner.</p>'
+            : room.quick
+              ? '<p>Looking for an opponent… <strong id="roomTimer">' + timeFmt(countdown()) + '</strong></p>'
+              : '<p>Waiting for your opponent to join.</p>') +
       '</section>';
   }
   const heading = title(
@@ -877,12 +911,14 @@ function battlePage() {
   return (
     heading +
     roomHtml +
-    '<section class="duel-banner"><div class="eyebrow">Private match &nbsp; / &nbsp; 10 min</div><h2>1 <em>VS</em> 1</h2><button class="text-btn" data-action="duel-ranks">Duel leaderboard ' +
+    '<section class="duel-banner">' +
+    portrait(user(), 'hero-fighter') +
+    '<div class="eyebrow">Random easy challenge &nbsp; / &nbsp; 10 min</div><h2>1 <em>VS</em> 1</h2><button class="primary" data-action="quick-match">' +
+    icon('swords') +
+    ' Quick match</button> <button class="text-btn" data-action="duel-ranks">Duel leaderboard ' +
     icon('chevron') +
     '</button></section><div class="profile-layout match-forms" style="margin-top:16px"><section class="card"><h2>Create a private room</h2><p class="muted">' +
-    (data.judgeConfigured
-      ? 'All six languages are available.'
-      : 'JavaScript and TypeScript are ready to play.') +
+    ('Play in ' + data.runnable.map(label).join(', ') + '.') +
     '</p><form id="createBattle"><label class="form-label">Battle challenge</label><select name="questionId" class="control form-field">' +
     challenges()
       .map((c) => '<option value="' + E(c.id) + '">' + E(c.title) + ' · ' + c.difficulty + '</option>')
@@ -1082,10 +1118,17 @@ function renderTimer() {
       if (t) t.textContent = timeFmt(countdown());
       if (++ticks % 3 === 0) {
         try {
-          const prev = room.status,
+          const previousFighters = room.players.map(fighterId).join(','),
+            prev = room.status,
             newRoom = (await api('/battles/' + room.id)).room;
           if (room?.id !== newRoom.id || room.status !== prev) return;
           setRoom(newRoom);
+          if (
+            page === 'battles' &&
+            prev === room.status &&
+            previousFighters !== room.players.map(fighterId).join(',')
+          )
+            render();
           if (prev !== room.status) {
             const winner = room.players.find((p) => p.id === room.winner_id);
             if (winner) {
@@ -1240,6 +1283,24 @@ document.addEventListener('click', async (e) => {
       case 'submit-code':
         await executeCode(a === 'run-examples');
         break;
+      case 'equip': {
+        await api('/fighter', { method: 'PUT', body: { fighter: v } });
+        await refresh();
+        if (room) setRoom((await api('/battles/' + room.id)).room);
+        render();
+        toast(fighters[v] + ' equipped.');
+        break;
+      }
+      case 'quick-match': {
+        b.disabled = true;
+        try {
+          setRoom((await api('/battles/quick', { method: 'POST', body: {} })).room);
+          navigate('battles');
+        } finally {
+          b.disabled = false;
+        }
+        break;
+      }
       case 'leave-room': {
         if (room.status === 'active' && !confirm('Forfeit this duel? Your opponent will win.')) break;
         const r = await api('/battles/' + room.id + '/leave', { method: 'POST', body: {} });

@@ -879,3 +879,195 @@ select:focus-visible {
     margin: 10px 16px;
   }
 }
+
+/* Each fighter occupies one third of the portrait sheet. */
+body[data-fighter='rush'] {
+  --accent: #ff78ae;
+}
+body[data-fighter='frost'] {
+  --accent: #76d3ff;
+}
+body[data-fighter='ronin'] {
+  --accent: #ffda72;
+}
+body[data-fighter]:not([data-fighter='blaze']) {
+  --purple: var(--accent);
+  .primary {
+    background: linear-gradient(115deg, color-mix(in srgb, var(--accent), white 27%), var(--accent));
+  }
+  :is(
+    .nav-item.active,
+    .rank-row.me,
+    .tab.active,
+    .leader-table tr.me,
+    .quest-icon,
+    .nav-count,
+    .level-crest
+  ) {
+    background: color-mix(in srgb, var(--accent) 14%, #121820);
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+  }
+}
+.fighter.fighter {
+  background: #151a21 url('assets/fighters.png') var(--panel, 0%) 9% / 300% auto no-repeat;
+  border-color: var(--trim, #ffbf39);
+}
+.fighter.blaze {
+  background: #151a21 url('assets/hero.png') 99% 21% / auto 230% no-repeat;
+  filter: grayscale(1) sepia(1) saturate(3) hue-rotate(-13deg);
+}
+.fighter.rush {
+  --trim: #ff78ae;
+}
+.fighter.frost {
+  --panel: 50%;
+  --trim: #76d3ff;
+}
+.fighter.ronin {
+  --panel: 100%;
+  --trim: #ffda72;
+}
+.hero-fighter.blaze {
+  display: none;
+}
+.hero-fighter.fighter {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 52%;
+  z-index: -2;
+  background-position-y: 16%;
+  background-size: 300% auto;
+  mask-image: linear-gradient(90deg, transparent, #000 37%);
+}
+body:not([data-fighter='blaze']) :is(.hero-art, .duel-banner:before, .battle-room:before) {
+  filter: grayscale(1) brightness(0.38);
+}
+.hero .hero-chip {
+  color: var(--accent);
+  border-color: currentColor;
+  display: flex;
+  background: #10141be6;
+}
+.duel-banner .primary {
+  margin-right: 14px;
+}
+.roster {
+  margin-bottom: 24px;
+}
+.lineup {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+.lineup button {
+  position: relative;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: #14181f;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 6px;
+  min-height: 210px;
+  display: flex;
+  align-items: end;
+  text-align: left;
+}
+.lineup button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lineup button:hover .fighter {
+  transform: scale(1.06);
+}
+.lineup strong {
+  display: block;
+  width: 100%;
+  padding: 34px 12px 10px;
+  font:
+    italic 700 30px 'Barlow Condensed',
+    sans-serif;
+  text-transform: uppercase;
+  color: white;
+  background: linear-gradient(transparent, #0a1017ed);
+}
+.lineup small {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 4px 7px;
+  font-weight: bold;
+  background: var(--accent);
+  color: #15191e;
+}
+.portrait.fighter {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-position-y: 15%;
+  transition: transform 0.28s;
+}
+.versus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 16px auto;
+  max-width: 420px;
+}
+.versus > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.versus em {
+  font:
+    italic 700 42px 'Barlow Condensed',
+    sans-serif;
+  color: var(--accent);
+}
+.face {
+  width: min(100%, 114px);
+  aspect-ratio: 1;
+  margin: 0 auto 6px;
+  border-radius: 6px;
+  border: 2px solid var(--accent);
+}
+.seeking {
+  display: grid;
+  place-items: center;
+  border-style: dashed;
+  font-size: 40px;
+  color: var(--accent);
+  background: #13181f;
+}
+@media (max-width: 760px) {
+  .lineup {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .lineup button {
+    min-height: 165px;
+  }
+  .hero .hero-chip {
+    bottom: 8px;
+    right: 8px;
+  }
+  .hero-fighter.fighter {
+    width: 60%;
+  }
+  .duel-banner .text-btn {
+    display: block;
+    margin-top: 12px;
+  }
+}
+
+.versus > div:first-child .face {
+  transform: scaleX(-1);
+}
+
+@media (min-width: 960px) {
+  .duel-banner .hero-fighter {
+    background-position-y: 23%;
+  }
+}
