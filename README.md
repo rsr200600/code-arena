@@ -38,7 +38,7 @@ If port 3000 is occupied, copy .env.example to .env and change PORT to 3001 befo
     │   └── tests/           HTTP integration tests
     ├── database/
     │   ├── schema.sql       Shared relational schema
-    │ ├── seed-data.mjs 3012 challenges and test data
+    │ ├── seed-data.mjs 12 curated starter challenges and test data
     │   ├── codearena.sqlite Pre-seeded SQLite database, no users
     │   └── docker-compose.yml Optional local PostgreSQL container
     ├── .env.example         Local configuration, no real secrets
@@ -98,7 +98,7 @@ Never run player source code directly on the API host via child processes, eval 
 
 ## Player features and scoring
 
-- 3012 challenges: 12 original starter challenges plus 3000 generated multiple-choice practice challenges, with 1000 in each of Python, C and C++.
+- 12 curated starter challenges across Python, C and C++. Older databases may retain generated placeholder records, but they are excluded from the playable catalog. Past XP and leaderboard results from those records are preserved.
 - Correct practice quiz: 20 practice XP once per question; it never increments ranked solves.
 - First accepted solution: 20 / 50 / 100 ranked XP for Easy / Medium / Hard. Unique solve constraint prevents repeat points.
 - Global and per-language rankings sort by unique accepted solves, ranked XP, earliest latest accepted time, and handle. The seven-day filter uses accepted timestamps.

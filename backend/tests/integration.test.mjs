@@ -20,8 +20,13 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
  const login=await request('/auth/login','POST',{email:'rohit@example.test',password:'TestPass_123'});assert.equal(login.status,200);
  const bad=await request('/auth/login','POST',{email:'rohit@example.test',password:'wrong'});assert.equal(bad.status,401);
  let boot=(await request('/bootstrap','GET',undefined,a.cookie)).data;
- assert.equal(boot.questions.length,3012);
+ assert.equal(boot.questions.length,12);
  assert.equal(boot.stats.solved,0);
+ // Existing databases may still contain placeholder rows; they must not be playable.
+ await db.run("INSERT INTO questions SELECT 'py-generated-1',language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,quiz_answer,xp,created_at FROM questions WHERE id='py-sum'");
+ assert.equal((await request('/bootstrap','GET',undefined,a.cookie)).data.questions.some(q=>q.id==='py-generated-1'),false);
+ assert.equal((await request('/quiz','POST',{questionId:'py-generated-1',answer:'0 1'},a.cookie)).status,400);
+ assert.equal((await request('/battles','POST',{questionId:'py-generated-1'},a.cookie)).status,400);
  assert.equal(boot.questions.find(q=>q.id==='py-sum').examples.length,1);
  assert.equal('quiz_answer' in boot.questions[0],false);
  assert.equal((await request('/quiz','POST',{questionId:'py-sum',answer:'wrong'},a.cookie)).data.correct,false);

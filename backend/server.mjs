@@ -26,6 +26,9 @@ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 async function staticFile(req,res,pathname){if(!['GET','HEAD'].includes(req.method))throw err(405,'Method not allowed');let path;try{path=decodeURIComponent(pathname)}catch{throw err(400,'Invalid path')}if(path==='/')path='/index.html';const dir=resolve(root,'frontend'),file=resolve(dir,'.'+path);if(!file.startsWith(dir+sep)||!mime[extname(file)])throw err(404,'Not found');try{if(!(await stat(file)).isFile())throw 0;const bytes=await readFile(file);res.writeHead(200,{'Content-Type':mime[extname(file)],'Content-Length':bytes.length,'Cache-Control':path==='/index.html'?'no-cache':'public, max-age=3600',...securityHeaders()});res.end(req.method==='HEAD'?undefined:bytes)}catch{throw err(404,'Not found')}}
 function limitStore(){const map=new Map();return (key,limit,window)=>{const now=Date.now();if(map.size>10000)for(const [k,v]of map)if(v.until<now)map.delete(k);let v=map.get(key);if(!v||v.until<=now){v={count:0,until:now+window};map.set(key,v)}if(++v.count>limit)throw err(429,'Too many requests; try again shortly.');}}
 const toNum=v=>Number(v)||0;
+// Old versions seeded placeholder questions with arbitrary answers. Keep their records
+// for existing users, but do not offer them as playable challenges.
+const isPlaceholder=id=>/^(py|c|cpp)-generated-\d+$/.test(id);
 function utcDay(ms){return new Date(Number(ms)).toISOString().slice(0,10)}
 function streak(days){let n=0,now=Date.now(),base=days.has(utcDay(now))?now:now-DAY;while(days.has(utcDay(base-n*DAY)))n++;return n}
 function tier(xp){return xp>=10000?'Code Legend':xp>=5000?'Diamond':xp>=3000?'Platinum':xp>=1500?'Gold':xp>=500?'Silver':'Bronze'}
@@ -38,7 +41,7 @@ async function rank(db,lang='all',period='all'){
   const rows=await db.all('SELECT u.id,u.handle,u.name,COUNT(s.question_id) AS solved,COALESCE(SUM(s.xp),0) AS xp,MAX(s.solved_at) AS achieved FROM users u LEFT JOIN solves s ON s.user_id=u.id'+extra+' GROUP BY u.id,u.handle,u.name ORDER BY COUNT(s.question_id) DESC,COALESCE(SUM(s.xp),0) DESC,COALESCE(MAX(s.solved_at),9223372036854775807) ASC,u.handle ASC LIMIT 200',args);
   return rows.map((p,i)=>({id:p.id,handle:p.handle,name:p.name,solved:toNum(p.solved),xp:toNum(p.xp),rank:i+1}));
 }
-async function safeQuestions(db){const rows=await db.all('SELECT id,language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,xp FROM questions ORDER BY created_at,id');const cases=await db.all('SELECT question_id,input,expected FROM test_cases WHERE hidden=0 ORDER BY id');const examples=new Map();for(const {question_id,input,expected} of cases){if(!examples.has(question_id))examples.set(question_id,[]);examples.get(question_id).push({input,expected})}return rows.map(q=>({...q,quiz_options:JSON.parse(q.quiz_options),examples:examples.get(q.id)||[]}))}
+async function safeQuestions(db){const rows=await db.all('SELECT id,language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,xp FROM questions ORDER BY created_at,id');const cases=await db.all('SELECT question_id,input,expected FROM test_cases WHERE hidden=0 ORDER BY id');const examples=new Map();for(const {question_id,input,expected} of cases){if(!examples.has(question_id))examples.set(question_id,[]);examples.get(question_id).push({input,expected})}return rows.filter(q=>!isPlaceholder(q.id)).map(q=>({...q,quiz_options:JSON.parse(q.quiz_options),examples:examples.get(q.id)||[]}))}
 async function getStats(db,user){
   const solves=await db.all('SELECT question_id,language,xp,solved_at FROM solves WHERE user_id=?',[user.id]);
   const quizzes=await db.all('SELECT a.question_id,a.xp,a.answered_at,q.language FROM quiz_attempts a JOIN questions q ON q.id=a.question_id WHERE a.user_id=?',[user.id]);
@@ -94,9 +97,9 @@ export async function createApp({db:provided,judge=runJudge,judgeReady=judgeConf
   }
   if(path==='/api/leaderboard'&&method==='GET')return json(res,200,{players:await rank(db,url.searchParams.get('language')||'all',url.searchParams.get('period')||'all')});
   if(path==='/api/profile'&&method==='PUT'){const b=await body(req),name=clean(b.name,40),handle=clean(b.handle,24).toLowerCase();if(!name||!/^[a-z0-9_]{3,24}$/.test(handle))throw err(400,'Invalid name or handle.');const exists=await db.get('SELECT id FROM users WHERE handle=? AND id<>?',[handle,user.id]);if(exists)throw err(409,'Handle already taken.');try{await db.run('UPDATE users SET name=?,handle=? WHERE id=?',[name,handle,user.id])}catch(e){if(/unique|duplicate/i.test(e.message))throw err(409,'Handle already taken.');throw e}return json(res,200,{ok:true})}
-  if(path==='/api/drafts'&&method==='PUT'){const b=await body(req),q=await db.get('SELECT id FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||typeof b.source!=='string'||b.source.length>30000)throw err(400,'Invalid question or draft.');await db.run('INSERT INTO drafts(user_id,question_id,source,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id,question_id) DO UPDATE SET source=excluded.source,updated_at=excluded.updated_at',[user.id,q.id,b.source,Date.now()]);return json(res,200,{ok:true})}
+  if(path==='/api/drafts'&&method==='PUT'){const b=await body(req),q=await db.get('SELECT id FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||isPlaceholder(q.id)||typeof b.source!=='string'||b.source.length>30000)throw err(400,'Invalid question or draft.');await db.run('INSERT INTO drafts(user_id,question_id,source,updated_at) VALUES(?,?,?,?) ON CONFLICT(user_id,question_id) DO UPDATE SET source=excluded.source,updated_at=excluded.updated_at',[user.id,q.id,b.source,Date.now()]);return json(res,200,{ok:true})}
   if(path==='/api/quiz'&&method==='POST'){
-    const b=await body(req),q=await db.get('SELECT id,quiz_answer FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||typeof b.answer!=='string')throw err(400,'Invalid practice check.');
+    const b=await body(req),q=await db.get('SELECT id,quiz_answer FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||isPlaceholder(q.id)||typeof b.answer!=='string')throw err(400,'Invalid practice check.');
     if(q.quiz_answer!==b.answer)return json(res,200,{correct:false,awarded:0});
     const result=await db.run('INSERT INTO quiz_attempts(user_id,question_id,xp,answered_at) VALUES(?,?,20,?) ON CONFLICT(user_id,question_id) DO NOTHING',[user.id,q.id,Date.now()]);
     return json(res,200,{correct:true,awarded:result.changes?20:0});
@@ -104,7 +107,7 @@ export async function createApp({db:provided,judge=runJudge,judgeReady=judgeConf
   if(path==='/api/submissions'&&method==='POST'){
     if(!judgeReady)throw err(503,'Secure Judge0 is not configured. See .env.example and README.');
     limit('submit:'+user.id,4,60000);if(inFlight.has(user.id))throw err(409,'A submission is already running.');
-    const b=await body(req),q=await db.get('SELECT id,language,xp FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||typeof b.source!=='string'||!b.source.trim()||b.source.length>30000)throw err(400,'Invalid problem or source (max 30,000 characters).');
+    const b=await body(req),q=await db.get('SELECT id,language,xp FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||isPlaceholder(q.id)||typeof b.source!=='string'||!b.source.trim()||b.source.length>30000)throw err(400,'Invalid problem or source (max 30,000 characters).');
     let battle=null;
     if(b.battleId){battle=await db.get('SELECT * FROM battles WHERE id=?',[String(b.battleId)]);if(!battle||battle.question_id!==q.id||![battle.host_id,battle.guest_id].includes(user.id)||battle.status!=='active'||Number(battle.ends_at)<=Date.now())throw err(409,'Battle is not active for this question.')}
     const tests=await db.all('SELECT input,expected,hidden FROM test_cases WHERE question_id=? ORDER BY id',[q.id]);if(!tests.length)throw err(409,'No tests for this question.');
@@ -123,7 +126,7 @@ export async function createApp({db:provided,judge=runJudge,judgeReady=judgeConf
     }finally{inFlight.delete(user.id)}
   }
   if(path==='/api/battles'&&method==='POST'){
-    const b=await body(req),q=await db.get('SELECT id FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q)throw err(400,'Choose a valid challenge.');
+    const b=await body(req),q=await db.get('SELECT id FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||isPlaceholder(q.id))throw err(400,'Choose a valid challenge.');
     const id=randomUUID(),code=randomBytes(4).toString('hex').toUpperCase();
     await db.run("INSERT INTO battles(id,code,question_id,host_id,status,created_at) VALUES(?,?,?,?,'waiting',?)",[id,code,q.id,user.id,Date.now()]);
     return json(res,200,{room:await roomInfo(db,await db.get('SELECT * FROM battles WHERE id=?',[id]),user)});
