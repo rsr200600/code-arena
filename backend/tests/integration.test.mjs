@@ -6,7 +6,7 @@ import { createApp } from '../server.mjs';
 test('accounts, real persisted practice, rankings, drafts, and private battles',async t=>{
  const db=await openDatabase({url:'',sqlitePath:':memory:'});
  // Test double only: never executes source code. Production uses Judge0.
- const judge=async({source,tests})=>({status:source==='test-valid'?'Accepted':'Wrong Answer',passed:source==='test-valid'?tests.length:0,total:tests.length,elapsedMs:12,memoryKb:1024,details:'Integration test stub'});
+ let lastRun;const judge=async({source,tests,showOutput})=>{lastRun={tests,showOutput};return {status:source==='test-valid'?'Accepted':'Wrong Answer',passed:source==='test-valid'?tests.length:0,total:tests.length,elapsedMs:12,memoryKb:1024,details:'Integration test stub',...(showOutput?{examples:tests.map(t=>({...t,output:'0 1',diagnostic:''}))}:{})}};
  const app=await createApp({db,judge,judgeReady:true});await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
  t.after(async()=>{await app.close();await db.close()});
  const base='http://127.0.0.1:'+app.server.address().port;
@@ -36,6 +36,10 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
  boot=(await request('/bootstrap','GET',undefined,a.cookie)).data;
  assert.equal(boot.stats.practiceXP,20);assert.equal(boot.stats.xp,0);assert.equal(boot.stats.missions.draft,1);assert.equal(boot.stats.drafts['py-sum'],'my draft');
  assert.equal((await request('/bootstrap','GET',undefined,b.cookie)).data.stats.drafts['py-sum'],undefined);
+ const preview=await request('/run','POST',{questionId:'py-sum',source:'test-valid'},a.cookie);
+ assert.equal(preview.status,200);assert.equal(preview.data.examples.length,1);assert.equal(lastRun.tests.length,1);assert.equal(lastRun.showOutput,true);
+ assert.equal((await request('/bootstrap','GET',undefined,a.cookie)).data.stats.solved,0);
+ assert.equal((await request('/run','POST',{questionId:'py-generated-1',source:'test-valid'},a.cookie)).status,400);
  const wrong=await request('/submissions','POST',{questionId:'py-sum',source:'bad'},a.cookie);assert.equal(wrong.data.status,'Wrong Answer');assert.equal(wrong.data.awarded,0);
  const solved=await request('/submissions','POST',{questionId:'py-sum',source:'test-valid'},a.cookie);assert.equal(solved.data.status,'Accepted');assert.equal(solved.data.awarded,20);
  const duplicate=await request('/submissions','POST',{questionId:'py-sum',source:'test-valid'},a.cookie);assert.equal(duplicate.data.awarded,0);

@@ -91,7 +91,7 @@ The editor, hints, public examples, quizzes and saved drafts work without a judg
 1. Copy .env.example to .env and fill in JUDGE0_URL, the optional API key and its header.
 2. Check the selected judge instance's /languages list and configure the language IDs if different from the supplied examples.
 3. Restart CodeArena. Settings shows whether the judge endpoint is configured.
-4. Write a complete stdin/stdout program and click Submit code. The server sends source and tests to the remote judge and records Accepted / Wrong Answer / Compilation Error / Runtime Error / Time Limit Exceeded.
+4. Write a complete stdin/stdout program. Run examples checks the public examples and shows output without awarding XP; Submit code checks all tests. The server sends source and tests to the remote judge and records Accepted / Wrong Answer / Compilation Error / Runtime Error / Time Limit Exceeded.
 5. Ranked XP is awarded only once per unique accepted problem and language. Hidden test input/output stays server-side.
 
 Never run player source code directly on the API host via child processes, eval or shell. The judge is a separate trust boundary. Its administrator must enforce isolation, restricted networking, CPU/memory/output limits, credentials and capacity quotas. This ZIP does not include a hardened Judge0 deployment, and real external judge execution was not tested. Tests use a clearly labelled fake runner solely inside the integration test; production never uses it.
@@ -126,7 +126,7 @@ The test suite runs isolated temporary HTTP servers and SQLite databases. It che
 - GET /api/auth/me, /api/bootstrap
 - GET /api/leaderboard?language=python&period=week (also all, c, cpp)
 - PUT /api/profile, /api/drafts
-- POST /api/quiz, /api/submissions
+- POST /api/quiz, /api/run, /api/submissions
 - POST /api/battles, /api/battles/join; GET /api/battles/current, /api/battles/:id
 - POST /api/admin/questions (admin only)
 

@@ -5,7 +5,7 @@ const b64=s=>Buffer.from(s,'utf8').toString('base64');
 const unb64=s=>Buffer.from(s||'','base64').toString('utf8');
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 export const judgeConfigured=()=>Boolean(process.env.JUDGE0_URL);
-export async function runJudge({source,language,tests}){
+export async function runJudge({source,language,tests,showOutput=false}){
   const base=(process.env.JUDGE0_URL||'').replace(/\/+$/,'');
   if(!base||!ids[language])throw new Error('Judge is not configured');
   const url=new URL(base);if(!['http:','https:'].includes(url.protocol))throw new Error('Invalid Judge0 URL');
@@ -16,7 +16,8 @@ export async function runJudge({source,language,tests}){
     if(!res.ok)throw new Error('Judge rejected the request');
     return res.json();
   };
-  let passed=0,elapsedMs=0,memoryKb=0;const total=tests.length;
+  let passed=0,elapsedMs=0,memoryKb=0;const total=tests.length,examples=[];
+  const answer=(status,details)=>({status,passed,total,elapsedMs,memoryKb,details,...(showOutput?{examples}:{})});
   for(const test of tests){
     // Limits also MUST be enforced on Judge0 itself. Network must be disabled at runner level.
     const job=await request('/submissions?base64_encoded=true&wait=false',{method:'POST',
@@ -25,16 +26,18 @@ export async function runJudge({source,language,tests}){
       max_file_size:1024,enable_network:false})});
     if(typeof job.token!=='string'||!job.token)throw new Error('Invalid judge response');
     const end=Date.now()+25000;let result;
-    do{await sleep(450);result=await request('/submissions/'+encodeURIComponent(job.token)+'?base64_encoded=true&fields=status,stdout,time,memory');}while([1,2].includes(Number(result.status?.id))&&Date.now()<end);
+    do{await sleep(450);result=await request('/submissions/'+encodeURIComponent(job.token)+'?base64_encoded=true&fields=status,stdout,stderr,compile_output,time,memory');}while([1,2].includes(Number(result.status?.id))&&Date.now()<end);
     const status=Number(result.status?.id);
     if([1,2].includes(status))throw new Error('Judge polling timed out');
     if(!Number.isInteger(status)||status<3||status===13)throw new Error('Judge returned an infrastructure error');
     if(result.time)elapsedMs=Math.max(elapsedMs,Math.round(Number(result.time)*1000)||0);
     memoryKb=Math.max(memoryKb,Number(result.memory)||0);
-    if(status!==3)return {status:status===5?'Time Limit Exceeded':status===6?'Compilation Error':status===4?'Wrong Answer':'Runtime Error',
-      passed,total,elapsedMs,memoryKb,details:'A test did not complete successfully. Hidden input and output are not disclosed.'};
-    if(normalize(unb64(result.stdout))!==normalize(test.expected))return {status:'Wrong Answer',passed,total,elapsedMs,memoryKb,details:'A test produced unexpected output.'};
+    const output=unb64(result.stdout);
+    const diagnostic=unb64(result.compile_output||result.stderr).slice(0,4000);
+    if(showOutput)examples.push({input:test.input,expected:test.expected,output:output.slice(0,4000),diagnostic});
+    if(status!==3)return answer(status===5?'Time Limit Exceeded':status===6?'Compilation Error':status===4?'Wrong Answer':'Runtime Error','A test did not complete successfully.');
+    if(normalize(output)!==normalize(test.expected))return answer('Wrong Answer','A test produced unexpected output.');
     passed++;
   }
-  return {status:'Accepted',passed,total,elapsedMs,memoryKb,details:'All test cases passed.'};
+  return answer('Accepted','All test cases passed.');
 }

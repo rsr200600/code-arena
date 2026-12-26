@@ -104,9 +104,19 @@ export async function createApp({db:provided,judge=runJudge,judgeReady=judgeConf
     const result=await db.run('INSERT INTO quiz_attempts(user_id,question_id,xp,answered_at) VALUES(?,?,20,?) ON CONFLICT(user_id,question_id) DO NOTHING',[user.id,q.id,Date.now()]);
     return json(res,200,{correct:true,awarded:result.changes?20:0});
   }
+  if(path==='/api/run'&&method==='POST'){
+    if(!judgeReady)throw err(503,'Secure Judge0 is not configured. See .env.example and README.');
+    limit('submit:'+user.id,8,60000);if(inFlight.has(user.id))throw err(409,'A submission is already running.');
+    const b=await body(req),q=await db.get('SELECT id,language FROM questions WHERE id=?',[String(b.questionId||'')]);
+    if(!q||isPlaceholder(q.id)||typeof b.source!=='string'||!b.source.trim()||b.source.length>30000)throw err(400,'Invalid problem or source (max 30,000 characters).');
+    const tests=await db.all('SELECT input,expected FROM test_cases WHERE question_id=? AND hidden=0 ORDER BY id',[q.id]);
+    if(!tests.length)throw err(409,'No public examples for this question.');
+    inFlight.add(user.id);
+    try{let result;try{result=await judge({source:b.source,language:q.language,tests,showOutput:true})}catch{throw err(503,'The execution service is unavailable. Try again later.')}return json(res,200,result)}finally{inFlight.delete(user.id)}
+  }
   if(path==='/api/submissions'&&method==='POST'){
     if(!judgeReady)throw err(503,'Secure Judge0 is not configured. See .env.example and README.');
-    limit('submit:'+user.id,4,60000);if(inFlight.has(user.id))throw err(409,'A submission is already running.');
+    limit('submit:'+user.id,8,60000);if(inFlight.has(user.id))throw err(409,'A submission is already running.');
     const b=await body(req),q=await db.get('SELECT id,language,xp FROM questions WHERE id=?',[String(b.questionId||'')]);if(!q||isPlaceholder(q.id)||typeof b.source!=='string'||!b.source.trim()||b.source.length>30000)throw err(400,'Invalid problem or source (max 30,000 characters).');
     let battle=null;
     if(b.battleId){battle=await db.get('SELECT * FROM battles WHERE id=?',[String(b.battleId)]);if(!battle||battle.question_id!==q.id||![battle.host_id,battle.guest_id].includes(user.id)||battle.status!=='active'||Number(battle.ends_at)<=Date.now())throw err(409,'Battle is not active for this question.')}
