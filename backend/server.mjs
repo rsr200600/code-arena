@@ -33,7 +33,7 @@ function utcDay(ms){return new Date(Number(ms)).toISOString().slice(0,10)}
 function streak(days){let n=0,now=Date.now(),base=days.has(utcDay(now))?now:now-DAY;while(days.has(utcDay(base-n*DAY)))n++;return n}
 function tier(xp){return xp>=10000?'Code Legend':xp>=5000?'Diamond':xp>=3000?'Platinum':xp>=1500?'Gold':xp>=500?'Silver':'Bronze'}
 async function rank(db,lang='all',period='all'){
-  if(!['all','python','c','cpp'].includes(lang)||!['all','week'].includes(period))throw err(400,'Invalid leaderboard filter');
+  if(!['all','python','c','cpp','javascript','java'].includes(lang)||!['all','week'].includes(period))throw err(400,'Invalid leaderboard filter');
   let conditions=[],args=[];
   if(lang!=='all'){conditions.push('s.language=?');args.push(lang)}
   if(period==='week'){conditions.push('s.solved_at>=?');args.push(Date.now()-7*DAY)}
@@ -53,7 +53,7 @@ async function getStats(db,user){
   const todayQuizzes=quizzes.filter(q=>utcDay(q.answered_at)===today);
   return {xp,practiceXP,totalXP:xp+practiceXP,level:1+Math.floor((xp+practiceXP)/250),tier:tier(xp+practiceXP),solved:solves.length,streak:streak(new Set(activity.map(utcDay))),
     solvedIds:solves.map(s=>s.question_id),quizIds:quizzes.map(q=>q.question_id),drafts:Object.fromEntries(drafts.map(d=>[d.question_id,d.source])),
-    languageSolves:Object.fromEntries(['python','c','cpp'].map(l=>[l,solves.filter(s=>s.language===l).length])),
+    languageSolves:Object.fromEntries(['python','c','cpp','javascript','java'].map(l=>[l,solves.filter(s=>s.language===l).length])),
     missions:{checks:Math.min(3,todayQuizzes.length),draft:Math.min(1,drafts.filter(d=>utcDay(d.updated_at)===today).length),languages:Math.min(2,new Set(todayQuizzes.map(q=>q.language)).size)},
     practiceLanguages:new Set(quizzes.map(q=>q.language)).size,activity:days,submissions};
 }
@@ -92,8 +92,8 @@ export async function createApp({db:provided,judge=runJudge,judgeReady=judgeConf
   if(!user)throw err(401,'Sign in to continue.');
   if(method!=='GET')limit('user:'+user.id,100,60000);
   if(path==='/api/bootstrap'&&method==='GET'){
-    const [questions,languages,stats,global,python,c,cpp]=await Promise.all([safeQuestions(db),db.all('SELECT slug,label FROM languages ORDER BY slug'),getStats(db,user),rank(db),rank(db,'python'),rank(db,'c'),rank(db,'cpp')]);
-    return json(res,200,{user:publicUser(user),questions,languages,stats,rankings:{all:global,python,c,cpp},judgeConfigured:judgeReady,database:db.kind});
+    const [questions,languages,stats,global,python,c,cpp,javascript,java]=await Promise.all([safeQuestions(db),db.all('SELECT slug,label FROM languages ORDER BY slug'),getStats(db,user),rank(db),rank(db,'python'),rank(db,'c'),rank(db,'cpp'),rank(db,'javascript'),rank(db,'java')]);
+    return json(res,200,{user:publicUser(user),questions,languages,stats,rankings:{all:global,python,c,cpp,javascript,java},judgeConfigured:judgeReady,database:db.kind});
   }
   if(path==='/api/leaderboard'&&method==='GET')return json(res,200,{players:await rank(db,url.searchParams.get('language')||'all',url.searchParams.get('period')||'all')});
   if(path==='/api/profile'&&method==='PUT'){const b=await body(req),name=clean(b.name,40),handle=clean(b.handle,24).toLowerCase();if(!name||!/^[a-z0-9_]{3,24}$/.test(handle))throw err(400,'Invalid name or handle.');const exists=await db.get('SELECT id FROM users WHERE handle=? AND id<>?',[handle,user.id]);if(exists)throw err(409,'Handle already taken.');try{await db.run('UPDATE users SET name=?,handle=? WHERE id=?',[name,handle,user.id])}catch(e){if(/unique|duplicate/i.test(e.message))throw err(409,'Handle already taken.');throw e}return json(res,200,{ok:true})}
@@ -156,7 +156,7 @@ export async function createApp({db:provided,judge=runJudge,judgeReady=judgeConf
   }
   if(path==='/api/admin/questions'&&method==='POST'){
     if(user.role!=='admin')throw err(403,'Administrator required.');const b=await body(req),lang=clean(b.language,10),title=clean(b.title,100),difficulty=clean(b.difficulty,10),topic=clean(b.topic,80),description=clean(b.description,3000),input=clean(b.input_format,500),output=clean(b.output_format,500),starter=clean(b.starter,10000),hint=clean(b.hint,500),quiz=clean(b.quiz_question,500),options=b.quiz_options,answer=b.quiz_answer,tests=b.tests;
-    if(!['python','c','cpp'].includes(lang)||!['Easy','Medium','Hard'].includes(difficulty)||![title,topic,description,input,output,hint,quiz].every(Boolean)||!Array.isArray(options)||options.length!==4||options.some(x=>typeof x!=='string'||!x.trim()||x.length>300)||new Set(options).size!==4||!options.includes(answer)||!Array.isArray(tests)||tests.length<2||tests.length>5||tests.some(t=>!t||typeof t.input!=='string'||typeof t.expected!=='string'||t.input.length>2000||t.expected.length>2000))throw err(400,'Provide required problem, quiz and 2–5 tests.');
+    if(!['python','c','cpp','javascript','java'].includes(lang)||!['Easy','Medium','Hard'].includes(difficulty)||![title,topic,description,input,output,hint,quiz].every(Boolean)||!Array.isArray(options)||options.length!==4||options.some(x=>typeof x!=='string'||!x.trim()||x.length>300)||new Set(options).size!==4||!options.includes(answer)||!Array.isArray(tests)||tests.length<2||tests.length>5||tests.some(t=>!t||typeof t.input!=='string'||typeof t.expected!=='string'||t.input.length>2000||t.expected.length>2000))throw err(400,'Provide required problem, quiz and 2–5 tests.');
     const id=randomUUID();await db.run('INSERT INTO questions(id,language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,quiz_answer,xp,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',[id,lang,title,difficulty,topic,description,input,output,starter,hint,quiz,JSON.stringify(options),answer,{Easy:20,Medium:50,Hard:100}[difficulty],Date.now()]);
     for(let i=0;i<tests.length;i++)await db.run('INSERT INTO test_cases(id,question_id,input,expected,hidden) VALUES(?,?,?,?,?)',[id+'-'+i,id,tests[i].input,tests[i].expected,i?1:0]);
     return json(res,201,{id});

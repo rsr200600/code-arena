@@ -1,5 +1,5 @@
 // Never run player code on the app host. Only send it to an independently secured Judge0.
-const ids={python:()=>Number(process.env.JUDGE0_PYTHON_ID||71),c:()=>Number(process.env.JUDGE0_C_ID||50),cpp:()=>Number(process.env.JUDGE0_CPP_ID||54)};
+const ids={python:()=>Number(process.env.JUDGE0_PYTHON_ID||71),c:()=>Number(process.env.JUDGE0_C_ID||50),cpp:()=>Number(process.env.JUDGE0_CPP_ID||54),javascript:()=>Number(process.env.JUDGE0_JAVASCRIPT_ID||63),java:()=>Number(process.env.JUDGE0_JAVA_ID||62)};
 const normalize=s=>String(s??'').replace(/\r\n/g,'\n').trim().split('\n').map(x=>x.trim().replace(/\s+/g,' ')).join('\n');
 const b64=s=>Buffer.from(s,'utf8').toString('base64');
 const unb64=s=>Buffer.from(s||'','base64').toString('utf8');

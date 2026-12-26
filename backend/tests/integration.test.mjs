@@ -20,8 +20,10 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
  const login=await request('/auth/login','POST',{email:'rohit@example.test',password:'TestPass_123'});assert.equal(login.status,200);
  const bad=await request('/auth/login','POST',{email:'rohit@example.test',password:'wrong'});assert.equal(bad.status,401);
  let boot=(await request('/bootstrap','GET',undefined,a.cookie)).data;
- assert.equal(boot.questions.length,12);
+ assert.equal(boot.questions.length,14);
  assert.equal(boot.stats.solved,0);
+ assert.ok(boot.questions.some(q=>q.language==='javascript'));assert.ok(boot.questions.some(q=>q.language==='java'));
+ assert.equal((await request('/leaderboard?language=java','GET',undefined,a.cookie)).status,200);
  // Existing databases may still contain placeholder rows; they must not be playable.
  await db.run("INSERT INTO questions SELECT 'py-generated-1',language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,quiz_answer,xp,created_at FROM questions WHERE id='py-sum'");
  assert.equal((await request('/bootstrap','GET',undefined,a.cookie)).data.questions.some(q=>q.id==='py-generated-1'),false);
