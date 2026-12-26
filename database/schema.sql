@@ -62,3 +62,18 @@ CREATE INDEX IF NOT EXISTS submissions_by_user ON submissions(user_id,created_at
 CREATE INDEX IF NOT EXISTS cases_by_question ON test_cases(question_id);
 CREATE INDEX IF NOT EXISTS battles_host ON battles(host_id);
 CREATE INDEX IF NOT EXISTS battles_guest ON battles(guest_id);
+
+CREATE TABLE IF NOT EXISTS language_drafts (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  question_id TEXT NOT NULL REFERENCES questions(id),
+  language TEXT NOT NULL REFERENCES languages(slug),
+  source TEXT NOT NULL, updated_at BIGINT NOT NULL,
+  PRIMARY KEY(user_id,question_id,language)
+);
+
+CREATE TABLE IF NOT EXISTS practice_languages (
+  user_id TEXT NOT NULL, question_id TEXT NOT NULL,
+  language TEXT NOT NULL REFERENCES languages(slug),
+  PRIMARY KEY(user_id,question_id),
+  FOREIGN KEY(user_id,question_id) REFERENCES quiz_attempts(user_id,question_id) ON DELETE CASCADE
+);
