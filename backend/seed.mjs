@@ -1,3 +1,4 @@
+import { moreCases } from '../database/cases.mjs';
 import { lessons } from '../database/lessons.mjs';
 import { openDatabase } from './db.mjs';
 import { languages, questions } from '../database/seed-data.mjs';
@@ -8,6 +9,22 @@ export async function seed(db) {
       l.slug,
       l.label,
     ]);
+  await db.run(
+    "INSERT INTO users(id,name,handle,email,password_hash,created_at) VALUES('arena-bot','Circuit','circuit_bot','circuit@bot.invalid','disabled',0) ON CONFLICT DO NOTHING",
+  );
+  await db.run("INSERT INTO player_style(user_id,fighter) VALUES('arena-bot','echo') ON CONFLICT DO NOTHING");
+  const demos = ['ByteFox', 'LoopCat', 'BitKnight', 'NovaRay', 'CodeKite', 'IcyStack', 'LeafCPU', 'SunnyBit'];
+  for (const [i, name] of demos.entries())
+    await db.run(
+      'INSERT INTO demo_scores(handle,fighter,solved,wins,points) VALUES(?,?,?,?,?) ON CONFLICT DO NOTHING',
+      [
+        name,
+        ['frost', 'rush', 'ronin', 'ember', 'volt', 'echo', 'tide', 'blaze'][i],
+        23 - i * 3,
+        10 - i,
+        315 - i * 45,
+      ],
+    );
   for (const q of questions) {
     await db.run(
       'INSERT INTO questions(id,language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,quiz_answer,xp,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
@@ -35,10 +52,11 @@ export async function seed(db) {
         'INSERT INTO test_cases(id,question_id,input,expected,hidden) VALUES(?,?,?,?,0) ON CONFLICT(id) DO NOTHING',
         [q.id + '-example', q.id, guide[6] + '\n', guide[7]],
       );
-    for (let i = 0; i < q.tests.length; i++)
+    const tests = [...q.tests, ...(q.tests.length < 11 ? moreCases(q.id) : [])];
+    for (let i = 0; i < tests.length; i++)
       await db.run(
         'INSERT INTO test_cases(id,question_id,input,expected,hidden) VALUES(?,?,?,?,?) ON CONFLICT(id) DO NOTHING',
-        [q.id + '-' + i, q.id, q.tests[i][0], q.tests[i][1], i ? 1 : 0],
+        [q.id + '-' + i, q.id, tests[i][0], tests[i][1], i ? 1 : 0],
       );
   }
 }

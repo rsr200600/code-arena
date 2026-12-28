@@ -11,10 +11,11 @@ test('reference programs match every public example and private test', async (t)
   const db = await openDatabase({ url: '', sqlitePath: ':memory:' });
   t.after(() => db.close());
   await seed(db);
+  assert.equal(questions.length, 60);
   for (const q of questions) {
     const tests = await db.all('SELECT input,expected,hidden FROM test_cases WHERE question_id=?', [q.id]);
     assert.equal(tests.filter((t) => !t.hidden).length, 2);
-    assert.ok(tests.filter((t) => t.hidden).length >= 2);
+    assert.ok(tests.filter((t) => t.hidden).length >= 10);
     assert.ok(lessons[q.id][5].length >= 3);
     const result = await grade({ source: reference(q.id), language: 'javascript', tests });
     assert.equal(result.status, 'Accepted', q.id + ' after ' + result.passed + ' tests: ' + result.details);

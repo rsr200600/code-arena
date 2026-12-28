@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>How to play and run CodeArena</title>
+    <title>How to play CodeArena</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="arena.css" />
     <link rel="stylesheet" href="play.css" />
@@ -30,8 +30,8 @@
           <div class="eyebrow">CodeArena &nbsp; / &nbsp; Getting started</div>
           <h1>Learn to code.<br /><em>Race a friend.</em></h1>
           <p>
-            CodeArena is a place to practice algorithms and play ten-minute coding duels. Work through a
-            problem at your own pace, then see who can solve it first.
+            CodeArena is a place to practice algorithms and play coding duels or 15-round quizzes. Work
+            through a problem at your own pace, then see who can solve it first.
           </p>
         </div>
         <div class="try-it">
@@ -41,8 +41,8 @@
         </div>
       </section>
       <nav aria-label="Guide chapters">
-        <a href="#play">First solution</a><a href="#battle">Multiplayer</a><a href="#run">Run locally</a
-        ><a href="#judge">Judge0</a>
+        <a href="#play">First solution</a><a href="#battle">Coding duel</a><a href="#quiz">Quiz fight</a
+        ><a href="#xp">Rewards</a><a href="#scan">Study notes</a>
       </nav>
       <section class="chapter" id="play">
         <h2><span>01</span> Your first solution</h2>
@@ -78,91 +78,157 @@
           </p>
         </div>
       </section>
+
       <section class="chapter" id="battle">
-        <h2><span>02</span> Play together</h2>
+        <h2><span>02</span> Coding duel</h2>
         <div>
           <p>
-            Sign in with different accounts on the same server. In <strong>Battle Zone</strong>, both players
-            can choose <strong>Quick match</strong>. It searches for up to 60 seconds and reveals a random
-            easy problem when you pair up.
+            Open Battle Zone on two devices with different accounts. Choose Coding duel. Create a private room
+            and send the link or eight-character code. Your friend chooses Join room. The server draws one
+            problem and starts both clocks.
           </p>
           <p>
-            To choose the problem yourself, create a private room and send your friend the link or
-            eight-character code. They select <strong>Join room</strong>. Once both players are in, open the
-            battle challenge. The first accepted submission within ten minutes wins. Forfeiting gives your
-            opponent the win.
+            Open the challenge, choose your own language and submit within ten minutes. The first accepted
+            program wins. Failed runs don’t end the duel. Forfeiting gives the win to your opponent.
+          </p>
+          <p id="service" role="status"></p>
+          <button id="recheck" class="text-btn">Check again ↻</button>
+        </div>
+      </section>
+      <section class="chapter" id="quiz">
+        <h2><span>03</span> Quiz fight</h2>
+        <div>
+          <p>
+            Switch to Quiz fight for 15 questions. Create a quiz room and read the code to a friend. Stay on
+            screen as they join. You both get the same four choices and 15 seconds per round.
+          </p>
+          <p>
+            Tap once to lock in. When both players answer or time runs out, compare picks above the question.
+            A correct pick scores +15. A wrong or missed pick costs 15. For example, 10 right and 5 wrong
+            gives 150 − 75 = 75 points.
+          </p>
+          <p>
+            The higher score wins 30 XP. A draw has no win bonus. Review the round recap for answers. The quiz
+            leaderboard adds your points across finished matches.
+          </p>
+          <p>
+            Playing alone? Quick match searches for another player for 12 seconds in either mode before
+            matching you with Circuit Bot. Private rooms never add a bot.
           </p>
         </div>
       </section>
-      <section class="chapter" id="run">
-        <h2><span>03</span> Run your own arena</h2>
+      <section class="chapter" id="xp">
+        <h2><span>04</span> Earning XP</h2>
         <div>
           <p>
-            Hosting a game? Install Node.js 22.13 or newer and open a terminal in the project root, where
-            <code>package.json</code> lives. Use the top-level project folder. The nested
-            <code>CodeArena/</code> folder is an older copy.
+            Opening a new problem starts one speed window of three to eight minutes. Solve in the first,
+            middle or last third for 15, 10 or 5 bonus XP. The clock keeps running when you leave. You can
+            still earn base XP afterwards. Hints unlock after one minute.
           </p>
-          <h3>Solo practice</h3>
-          <pre><code>npm ci
-npm start</code></pre>
           <p>
-            Open <a href="http://127.0.0.1:3000/">127.0.0.1:3000</a> on the host. The app creates a local
-            SQLite database and runs JavaScript and TypeScript immediately.
-          </p>
-          <h3>Friends on the same Wi-Fi</h3>
-          <p>Stop the solo server with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Then run</p>
-          <pre><code>npm run lan</code></pre>
-          <p>
-            Keep the terminal open. Use the printed network address on both devices. If a phone cannot
-            connect, check that the Wi-Fi allows devices to talk to each other and the host firewall allows
-            this app on the private network. LAN mode uses HTTP. Use a trusted private network and separate
-            test passwords.
+            Answer the practice check for 20 XP on your first success. Daily missions reward actions like
+            saving a draft or solving a new problem. They refresh at midnight UTC. Each 250 total XP earns a
+            level. Bonus XP counts toward levels, separately from your solution ranking.
           </p>
         </div>
       </section>
-      <section class="chapter" id="judge">
-        <h2><span>04</span> What is Judge0?</h2>
+      <section class="chapter" id="scan">
+        <h2>Scan an array or word</h2>
         <div>
           <p>
-            Judge0 is a separate service that runs code. CodeArena sends it your Python, C, C++ or Java
-            program and one input at a time. Judge0 runs the program in a sandbox with time and memory limits,
-            then returns the output or an error. CodeArena compares that output with the expected answer and
-            decides the score.
+            Decide what must stay true after each element. To find the largest rise, keep the lowest earlier
+            value. In [5, 2, 6], the low drops to 2. At 6 the best rise becomes 4. Test decreasing values
+            next. No rise means zero.
           </p>
-          <div class="availability">
-            <h3>On this server</h3>
-            <p id="service" role="status">Checking the language catalog…</p>
-            <button type="button" class="text-btn" id="recheck">Check again ↻</button>
-          </div>
-          <details>
-            <summary>Set up Judge0 as a host</summary>
-            <p>
-              Use a dedicated Linux virtual machine with Docker Compose and cgroups v1 including memory and
-              CPU accounting. The supplied stack uses privileged containers. Keep it isolated from personal
-              files and other services.
-            </p>
-            <p>In the project root on the app machine, generate the private configuration.</p>
-            <pre><code>npm run judge:setup</code></pre>
-            <p>
-              Keep <code>.env</code> and <code>judge/judge0.conf</code> private. Transfer
-              <code>judge/compose.yaml</code> and <code>judge/judge0.conf</code> into a private directory on
-              the VM. Give the container user read access to the configuration file.
-            </p>
-            <p>Start the stack in that directory on the VM.</p>
-            <pre><code>docker compose up -d</code></pre>
-            <p>
-              On the app machine, forward the VM’s port over SSH. Replace <code>user@judge-vm</code> with your
-              own SSH login and VM address. Leave the tunnel running.
-            </p>
-            <pre><code>ssh -N -L 2358:127.0.0.1:2358 user@judge-vm</code></pre>
-            <p>In a second terminal at the project root, test all four languages with real programs.</p>
-            <pre><code>npm run judge:check</code></pre>
-            <p>
-              Restart the app and reload the editor. If you already have a private Judge0 instance, configure
-              its URL, credentials and language IDs in <code>.env</code> instead. See the repository README
-              for port options and troubleshooting.
-            </p>
-          </details>
+          <p>
+            For contiguous ranges, keep left and right edges. Add the incoming value and subtract the outgoing
+            one. For a window of two in [2, 3, 7], the sum changes from 5 to 5 − 2 + 7 = 10.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="structures">
+        <h2>Choose a data structure</h2>
+        <div>
+          <p>
+            Need to remember an earlier position? Map a value to its index. With target 9 and current value 7,
+            look for 2 before storing 7. Checking first avoids pairing a value with itself.
+          </p>
+          <p>
+            Use a stack to close the most recent opening bracket first. For tree levels and shortest paths in
+            unweighted graphs, use a queue. Record visited nodes when adding them so cycles cannot keep
+            filling the queue. For a linked list, save the next node before changing a link.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="search">
+        <h2>Sort and search</h2>
+        <div>
+          <p>
+            In sorted [2, 4, 8, 9], looking for 8, inspect 4. Every earlier value is too small as well. Move
+            the lower bound past 4. Repeat until you find the target or the interval is empty. Test missing
+            values and duplicates. If the problem needs original indices, carry them through the sort.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="dp">
+        <h2>Dynamic programming</h2>
+        <div>
+          <p>
+            Write down what one table entry means. If ways[i] counts ways to climb i steps with hops of one or
+            two, the final hop comes from i−1 or i−2. Add their counts. Start at ways[0] = 1 and ways[1] = 1.
+            The next entries are 2, 3 and 5. Keeping just the previous pair saves space.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="prefix">
+        <h2>Prefix sums</h2>
+        <div>
+          <p>
+            Start with a zero for the empty prefix. The prefix totals of [3, −2, 4] are [0, 3, 1, 5]. To sum
+            positions 1 through 2, subtract the total before position 1 from the total after position 2. That
+            gives 5 − 3 = 2. Equal totals mean the range between them sums to zero.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="greedy">
+        <h2>Greedy choices</h2>
+        <div>
+          <p>
+            For meetings [1, 7], [2, 3] and [4, 5], picking the earliest start blocks the other two. Picking
+            the earliest finish leaves both short meetings available. Show why swapping the first choice for
+            an earlier finish never reduces the number of remaining slots.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="pointers">
+        <h2>Two pointers</h2>
+        <div>
+          <p>
+            For a palindrome, compare the two ends and move inward when they match. Stop when the indices
+            cross. If one deletion is allowed, the first mismatch creates two possible checks. Skip the left
+            character in one and the right character in the other.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="math">
+        <h2>Integer operations</h2>
+        <div>
+          <p>
+            Write the expected output for zero, one, a negative input if allowed and the largest valid input.
+            For decimal digits, the remainder after division by ten gives the last digit of a nonnegative
+            integer. For common factors, replace (a, b) with (b, a mod b) until b reaches zero. For primality,
+            check divisors up through the square root, including that boundary. Handle 0 and 1 separately.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="path">
+        <h2>Paths and costs</h2>
+        <div>
+          <p>
+            In an unweighted graph, a queue visits all nodes at distance one before distance two. For
+            nonnegative weighted edges, take the lowest known cost first. If A → B costs 7 but A → C costs 2
+            and C → B costs 3, update B from 7 to 5. Ignore stale larger entries in the priority queue.
+          </p>
         </div>
       </section>
       <footer><a href="#top">Back to top ↑</a><a class="primary" href="/">Open arena ↗</a></footer>

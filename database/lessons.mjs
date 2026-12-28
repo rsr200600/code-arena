@@ -1,3 +1,4 @@
+import { guides } from './training.mjs';
 // Each frame highlights the values involved in one decision on the public example.
 export const lessons = {
   'py-sum': [
@@ -307,3 +308,5 @@ lessons.meetings = [
   '1',
   'The two events overlap.',
 ];
+
+Object.assign(lessons, guides);

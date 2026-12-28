@@ -1,8 +1,8 @@
 # CodeArena
 
-Practice programming, work through animated examples and play a ten-minute duel with another player. Run commands in the **repository root**. The nested `CodeArena/` directory is an older snapshot.
+Practice programming, work through animated examples and play ten-minute coding duels or head-to-head quizzes. Run commands in the **repository root**. The nested `CodeArena/` directory is an older snapshot.
 
-[Dashboard preview](docs/dashboard.png) · [Battle Zone preview](docs/battle-zone.png) · [Fighter selection](docs/fighters.png) · [Mobile duel](docs/duel.png)
+[Dashboard preview](docs/dashboard.png) · [Battle Zone preview](docs/battle-zone.png) · [Fighter selection](docs/fighters.png) · [Mobile duel](docs/duel.png) · [Quiz fight](docs/quiz.png) · [Phone reveal](docs/phone-reveal.png)
 
 ## Start the app
 
@@ -17,7 +17,7 @@ Open [CodeArena](http://127.0.0.1:3000) and create a player account. The server 
 
 For development use `npm run dev`. To configure a different port or database, copy `.env.example` to `.env` before starting. The [health endpoint](http://127.0.0.1:3000/api/health) shows the selected database and runnable languages. `judgeConfigured` reports configuration. `runnable` checks the Judge0 language catalog and lists the languages available to the editor.
 
-Open [How to play](http://127.0.0.1:3000/guide.html) from sign-in or the sidebar for a playable Two Sum example, setup instructions, and a live language availability check. On the dashboard, use **Next problem** to preview the built-in examples. The previews are ungraded.
+Open [How to play](http://127.0.0.1:3000/guide.html) from sign-in or the sidebar for a playable Two Sum example, scoring rules, pattern notes and a language availability check. Hosting instructions are separate in [Administrator setup](http://127.0.0.1:3000/admin.html). On the dashboard, use **Next problem** to preview the built-in examples. The previews are ungraded.
 
 ## Play on a private network
 
@@ -26,17 +26,25 @@ Open [How to play](http://127.0.0.1:3000/guide.html) from sign-in or the sidebar
 3. The second player selects Join room. Open the battle challenge on both devices. A complete submission passing all tests before the deadline wins. Runs and practice checks do not decide the winner. Forfeiting gives the other player the win. Rooms refresh every three seconds and active rooms resume after a reload.
 4. Check the Duel wins tab on the leaderboard. Its seven-day window uses room start time.
 
-For automatic pairing, both players choose **Quick match** in Battle Zone. The server pairs waiting players in arrival order and reveals a random easy challenge once both are in. Searches expire after 60 seconds. Leave the queue to cancel early. A private room never enters the queue.
+For automatic pairing, both players choose **Quick match** in Battle Zone. The server pairs waiting players in arrival order and reveals a random easy challenge once both are in. After 12 seconds without an opponent a labeled Circuit Bot joins. In coding mode it simulates a completion after 90–509 seconds. A stale coding search expires after 60 seconds. Leave the queue to cancel early. A private room never enters the queue.
 
-Choose **My Profile** or the fighter name in Battle Zone to preview and equip Blaze, Rush, Frost, Ronin, Volt, Tide, Ember or Echo. The selection follows your account across devices, the two leaderboards and Battle Zone. Fighters have identical scoring rules.
+Choose **My Profile** or the fighter name in Battle Zone to preview and equip one of 20 fighters. Your choice follows your account across devices and leaderboards. The original eight keep their full-body artwork. CSS components animate all twenty fighters in quiz mode. Fighters have identical scoring rules.
 
 If the second device cannot reach the host, check private-network firewall access and Wi-Fi client isolation. LAN mode uses HTTP. Use test passwords on a trusted network. Bind to loopback with `npm start` for solo use. This development server is not a public deployment.
 
+## Quiz fight
+
+Choose **Battle Zone → Quiz fight**. Create a quiz room and share the code, or use Quick match. The quiz bot chooses independently with a randomized delay and a 66% chance of getting each answer right. Each match draws 15 questions without replacement. Edit the 100 originals in `database/quiz-bank.mjs`, putting the correct answer first. The server shuffles questions and options when a match starts.
+
+The server accepts a single choice per player during a 15-second round. Answers reveal for 2.6 seconds once both players lock or time expires. Correct answers earn 15 points. Wrong or missed answers cost 15. Winners earn 30 XP and ties have no win bonus. The leaderboard totals completed quiz points, including games against bots. Bots have no rank.
+
+Run **one** app server. It serializes match transitions and persists rounds in the database. Clients poll every 550 ms and show a countdown based on server time. Refreshing resumes an active match. Leaving a match running will incur timeout penalties. Use separate accounts and test both tabs of Battle Zone on a private LAN before deployment.
+
 ## Solve a challenge
 
-The 20 built-in exercises include two public examples each, private cases, a quiz, animated steps and a JavaScript reference solution available after acceptance. Examples illustrate a specific algorithm on the first sample. They do not trace arbitrary submitted code. Custom input is ungraded. Public example runs show output and diagnostics and stop at the first failure.
+The 60 built-in exercises include two public examples each, at least ten hidden cases, a quiz, animated steps and a JavaScript reference solution available after acceptance. Examples illustrate a specific algorithm on the first sample. They do not trace arbitrary submitted code. Custom input is ungraded. Public example runs show output and diagnostics and stop at the first failure.
 
-The editor supports six languages. Select a language per problem and save a separate draft for each. Use Ctrl+K to search. The local judge runs synchronous JavaScript and TypeScript in a fresh QuickJS WebAssembly context per test inside a worker. TypeScript is transpiled without type checking. Use `input` for all of stdin and `console.log` for stdout. For example, to sum two integers use
+The editor supports six languages. Select a language per problem and save a separate draft for each. Use Ctrl+K to search. Editor settings control font size, wrapping and indentation. Ctrl/⌘+Enter runs public examples or custom input. The local judge runs synchronous JavaScript and TypeScript in a fresh QuickJS WebAssembly context per test inside a worker. TypeScript is transpiled without type checking. Use `input` for all of stdin and `console.log` for stdout. For example, to sum two integers use
 
 ```js
 const [a, b] = input.trim().split(/\s+/).map(Number)
@@ -60,10 +68,11 @@ Judge0 receives source and test inputs. Use a service you control and protect it
 ## Progress and storage
 
 - Each new accepted problem and language pair earns 20, 50 or 100 ranked XP depending on difficulty. Rankings use accepted pairs, then ranked XP, time and handle. Repeated submissions cannot farm XP.
-- Correct practice earns 20 XP once per question. Daily missions use UTC. Previously cleared quizzes can count toward a new day’s missions without awarding repeat XP. Levels advance every 250 total XP.
+- Correct practice earns 20 XP once per question. Daily missions use UTC. Previously cleared quizzes can count toward a new day’s missions without awarding repeat XP. Levels advance every 250 total XP. The per-player daily selection includes onboarding tasks on day one. Completing tasks grants XP automatically on refresh. Opening a problem starts a persisted 3–8 minute window. First acceptance earns 15, 10 or 5 extra XP depending on the third of that window. Hints unlock after a minute. Bonus XP is excluded from solution rankings.
+- Eight demonstration scores live in `demo_scores`, separately from account records and real rankings. Set `DEMO_PLAYERS=false` and restart to hide them. Sign-in history starts after this upgrade. Session summaries group events between consecutive sign-ins, across devices.
 - Earlier generated placeholder problems stay out of the catalog. Existing results remain stored.
 - To use PostgreSQL, set `DATABASE_URL`. A development container is available with `docker compose -f database/docker-compose.yml up -d`. Switching databases does not migrate records. PostgreSQL was not verified in the local test run.
-- The schema and seeds are applied on startup or with `npm run db:seed`. For admin signup, configure `ADMIN_EMAIL` and `ADMIN_SETUP_KEY` before registering that email, provide the key on signup, then remove the setup key and restart.
+- The schema and seeds are applied on startup or with `npm run db:seed`. For admin signup, configure `ADMIN_EMAIL` and `ADMIN_SETUP_KEY` before registering that email, use the registration link on `/admin.html` and provide the key, then remove the setup key and restart.
 
 ## Verification
 

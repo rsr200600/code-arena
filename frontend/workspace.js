@@ -43,6 +43,8 @@ function openChallenge(id, preferred) {
   useCustom = false;
   step = 0;
   page = 'workspace';
+  timing = null;
+  getTiming(id);
   closeOverlay();
   closeMobile();
   render();
@@ -116,7 +118,7 @@ function lesson() {
  <span class="pill">${step + 1} / ${frames.length}</span></div>
  <div class="trace-stage">${diagram(activeChallenge.id, current, lit)}
  <p aria-live="polite">${E(caption)}</p></div>
- <div class="trace-controls"><button class="secondary" data-action="prev" ${step ? '' : 'disabled'}>Back</button>
+ <input type="range" id="scrub" aria-label="Guide step" min="0" max="${frames.length - 1}" value="${step}"><div class="trace-controls"><button class="secondary" data-action="prev" ${step ? '' : 'disabled'}>Back</button>
  <button class="primary" data-action="play">${playTimer ? 'Pause' : last ? 'Replay' : 'Play'}</button>
  <button class="secondary" data-action="next" ${last ? 'disabled' : ''}>Next</button>
  <span class="muted">Time ${E(time)} · Space ${E(space)}</span></div>
@@ -156,7 +158,7 @@ function results() {
   return `<div role="status" class="result-panel ${success ? 'success' : 'failure'}">
  <strong>${E(verdict.status)}${verdict.awarded ? ' · +' + verdict.awarded + ' XP' : ''}</strong>
  ${verdict.total != null ? ` · ${verdict.passed}/${verdict.total} tests` : ''}${verdict.elapsedMs != null ? ' · ' + verdict.elapsedMs + ' ms' : ''}
- <div>${E(verdict.details)}</div>
+ <div>${E(verdict.details)}</div>${verdict.bonus ? `<b class="speed">+${verdict.bonus} speed XP</b>` : ''}${success ? '' : learn(activeChallenge)}
  ${(verdict.examples || []).map((ex) => `<div class="example-output">Your output<pre>${E(ex.output || '(empty)')}</pre>${ex.expected !== undefined ? 'Expected<pre>' + E(ex.expected) + '</pre>' : ''}${ex.diagnostic ? '<pre>' + E(ex.diagnostic) + '</pre>' : ''}</div>`).join('')}
  ${verdict.status === 'Accepted' && lessons[activeChallenge.id] ? '<button class="secondary" data-action="reveal">Watch solution</button>' : ''}</div>`;
 }
@@ -188,7 +190,7 @@ function workspacePage() {
     ) +
     `
  <div class="workspace"><section class="card problem"><div class="kicker">Challenge brief</div>
- <p>${E(c.description)}</p><h3>Input</h3><p>${E(c.input_format)}</p><h3>Output</h3><p>${E(c.output_format)}</p>
+ <div class="speed" id="bonusTimer"></div><p>${E(c.description)}</p><h3>Input</h3><p>${E(c.input_format)}</p><h3>Output</h3><p>${E(c.output_format)}</p>
  ${c.examples
    .slice(0, guide ? 1 : undefined)
    .map(
@@ -197,18 +199,18 @@ function workspacePage() {
    )
    .join('')}
  ${guide ? `<details><summary>Example 2</summary><pre>Input\n${E(guide[6])}\n\nOutput\n${E(guide[7])}</pre><p>${E(guide[8])}</p></details>` : ''}
- <details><summary>Show hint</summary><p>${E(c.hint)}</p></details></section>
+ <div id="tip" class="muted"></div></section>
  <section class="card editor-card"><div class="editor-toolbar"><select class="control" aria-label="Solution language" id="language">${options}</select><button class="text-btn" data-action="reset-editor">Reset</button></div>
- <textarea class="editor" id="codeEditor" aria-label="Code editor" spellcheck="false" autocomplete="off" maxlength="30000">${E(source)}</textarea>
+ ${controls()}<textarea class="editor" id="codeEditor" aria-label="Code editor" spellcheck="false" autocomplete="off" maxlength="30000">${E(source)}</textarea>
  <div class="stdin"><label><input id="customCheck" type="checkbox" ${useCustom ? 'checked' : ''}> Custom input</label>
  <textarea class="control" id="stdin" aria-label="Custom input" maxlength="4000" ${useCustom ? '' : 'hidden'}>${E(custom)}</textarea></div>
  <div class="editor-actions">
  <button class="text-btn" data-action="save-draft">Save draft</button>
  <button class="secondary" data-action="run-examples" ${!canRun || submitting ? 'disabled' : ''}>${useCustom ? 'Run input' : 'Run examples'}</button>
  <button class="primary" data-action="submit-code" ${!canRun || submitting ? 'disabled' : ''}>${submitting ? 'Running…' : 'Submit code'}</button></div>
- <div class="editor-note">${canRun ? (['javascript', 'typescript'].includes(language) ? 'Read input as a string with input. Print with console.log().' : 'Judge0 runs this code. Read standard input and print your answer.') : 'Draft only. Switch to a ready language to run your code.'} ${s.accepted.includes(key()) ? '✓ Solved in ' + label(language) : ''}</div>
+ <div class="editor-note">${canRun ? (['javascript', 'typescript'].includes(language) ? 'Read input as a string with input. Print with console.log().' : 'Read standard input and print your answer.') : 'Draft only. Switch to a ready language to run your code.'} ${s.accepted.includes(key()) ? '✓ Solved in ' + label(language) : ''}</div>
  ${results()}</section></div>
- <section class="card wide-card quiz"><h2>${icon('target')} Practice check <span class="pill">${s.quizIds.includes(c.id) ? 'XP earned' : '+20 practice XP'}</span></h2><p>${E(c.quiz_question)}</p><div class="quiz-options">${c.quiz_options.map((v) => `<button ${done ? 'disabled' : ''} data-action="quiz" data-value="${E(v)}" class="${quizChoice === v ? (done ? 'correct' : 'wrong') : ''}">${E(v)}</button>`).join('')}</div><p class="quiz-result">${done ? '✓ Practice complete' : quizChoice ? 'Try again. ' + E(c.hint) : 'Select an answer to check your understanding.'}</p></section>
+ <section class="card wide-card quiz"><h2>${icon('target')} Practice check <span class="pill">${s.quizIds.includes(c.id) ? 'XP earned' : '+20 practice XP'}</span></h2><p>${E(c.quiz_question)}</p><div class="quiz-options">${c.quiz_options.map((v) => `<button ${done ? 'disabled' : ''} data-action="quiz" data-value="${E(v)}" class="${quizChoice === v ? (done ? 'correct' : 'wrong') : ''}">${E(v)}</button>`).join('')}</div><p class="quiz-result">${done ? '✓ Practice complete' : quizChoice ? 'Try again. ' + learn(c) : 'Select an answer to check your understanding.'}</p></section>
  ${guide ? '<section class="card wide-card trace" id="trace">' + lesson() + '</section>' : ''}`
   );
 }

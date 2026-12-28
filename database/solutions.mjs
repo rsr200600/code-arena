@@ -1,3 +1,4 @@
+import { programs } from './training.mjs';
 // Functions are printed as readable JavaScript for players after an accepted solve.
 const addition = ([a, b]) => console.log(a + b);
 const solutions = {
@@ -196,6 +197,7 @@ const solutions = {
   },
 };
 export function reference(id) {
+  if (Object.hasOwn(programs, id)) return programs[id];
   if (!Object.hasOwn(solutions, id)) return;
   const argument = ['py-pal', 'cpp-stack', 'ts-window'].includes(id)
     ? 'input.trim()'

@@ -1,3 +1,4 @@
+import { indentUnit } from '@codemirror/language';
 import { basicSetup } from 'codemirror';
 import { EditorView, keymap } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
@@ -8,7 +9,7 @@ import { javascript } from '@codemirror/lang-javascript';
 import { java } from '@codemirror/lang-java';
 import { cpp } from '@codemirror/lang-cpp';
 const modes = { python, cpp, c: cpp, javascript, typescript: () => javascript({ typescript: true }), java };
-window.mountEditor = (textarea, slug) => {
+window.mountEditor = (textarea, slug, prefs) => {
   const editor = new EditorView({
     parent: textarea.parentElement,
     doc: textarea.value,
@@ -16,7 +17,10 @@ window.mountEditor = (textarea, slug) => {
       basicSetup,
       oneDark,
       modes[slug](),
-      EditorView.lineWrapping,
+      ...(prefs.wrap ? [EditorView.lineWrapping] : []),
+      EditorState.tabSize.of(prefs.indent),
+      indentUnit.of(' '.repeat(prefs.indent)),
+      EditorView.theme({ '&.cm-editor .cm-scroller': { fontSize: prefs.font + 'px' } }),
       keymap.of([indentWithTab]),
       EditorView.contentAttributes.of({ 'aria-label': 'Solution code' }),
       EditorState.changeFilter.of((t) => t.newDoc.length <= 30000),

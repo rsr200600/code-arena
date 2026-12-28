@@ -1,3 +1,4 @@
+import { extra } from './training.mjs';
 // All questions use stdin/stdout. First test is public; remaining tests stay server-side.
 const py = (comment) => '# ' + comment + '\n# Read input from stdin and print the answer.\n';
 const c = (comment) =>
@@ -465,3 +466,5 @@ questions.push(
     ],
   ),
 );
+
+questions.push(...extra);

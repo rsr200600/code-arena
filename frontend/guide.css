@@ -197,3 +197,9 @@
     font-size: 12px;
   }
 }
+
+:root {
+  color-scheme: dark;
+  scrollbar-color: #505c68 #10151a;
+  scrollbar-width: thin;
+}

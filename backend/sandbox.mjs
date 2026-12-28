@@ -101,9 +101,15 @@ async function grade() {
     elapsedMs = Math.max(elapsedMs, Math.ceil(performance.now() - start));
     if (showOutput) examples.push({ input, expected, output: output.slice(0, 4000), diagnostic });
     if (status)
-      return finish(status, showOutput ? diagnostic || status : 'Run examples to inspect diagnostics.');
+      return finish(
+        status,
+        showOutput ? diagnostic || status : `Test ${passed + 1} failed. Run examples to inspect diagnostics.`,
+      );
     if (normalize(output) !== normalize(expected))
-      return finish('Wrong Answer', 'The output differs from the expected result.');
+      return finish(
+        'Wrong Answer',
+        `Test ${passed + 1} differs from the expected result. Check boundaries and output format.`,
+      );
     passed++;
   }
   finish('Accepted', 'All test cases passed.');

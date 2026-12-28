@@ -489,7 +489,7 @@ sum-puzzle {
 .battle-look:hover .model {
   scale: 1.035;
 }
-.battle-look span {
+.battle-look > span {
   position: absolute;
   right: 5%;
   bottom: 7%;
@@ -538,7 +538,7 @@ sum-puzzle {
   .duel-banner h2 {
     font-size: 58px;
   }
-  .battle-look span {
+  .battle-look > span {
     inset: auto auto 4px 50%;
     transform: translateX(-50%);
   }

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Admin setup</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="arena.css" />
+    <link rel="stylesheet" href="play.css" />
+    <link rel="stylesheet" href="guide.css" />
+    <script src="pair.js" defer></script>
+    <script src="guide.js" defer></script>
+  </head>
+  <body class="guide" id="top">
+    <header>
+      <div class="guide-wrap">
+        <a href="/" class="brand"
+          ><div class="brand-mark">&lt;/&gt;</div>
+          <div>
+            <strong>CODE<span>ARENA</span></strong
+            ><small>HOST GUIDE</small>
+          </div></a
+        >
+        <a class="primary" href="/">Open arena ↗</a>
+      </div>
+    </header>
+    <main class="guide-wrap">
+      <section class="chapter">
+        <h2>Administration</h2>
+        <div>
+          <p>For server operators. Players only need the <a href="guide.html">player guide</a>.</p>
+          <p>
+            Before creating the administrator account, set ADMIN_EMAIL and a long random ADMIN_SETUP_KEY in
+            the server’s private .env file. Restart the server. Use your configured email and setup key in the
+            registration form over HTTPS or localhost. Remove the setup key after registration and restart.
+          </p>
+          <a class="primary" href="/?admin=1">Register administrator</a>
+        </div>
+      </section>
+      <section class="chapter">
+        <h2>Content</h2>
+        <div>
+          <p>
+            Use Admin to publish challenges with at least ten hidden checks. Edit database/quiz-bank.mjs to
+            change the quiz. The first choice is the correct answer before shuffling. Restart after edits. Set
+            DEMO_PLAYERS=false to hide all demo entries.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="run">
+        <h2><span>03</span> Run your own arena</h2>
+        <div>
+          <p>
+            Hosting a game? Install Node.js 22.13 or newer and open a terminal in the project root, where
+            <code>package.json</code> lives. Use the top-level project folder. The nested
+            <code>CodeArena/</code> folder is an older copy.
+          </p>
+          <h3>Solo practice</h3>
+          <pre><code>npm ci
+npm start</code></pre>
+          <p>
+            Open <a href="http://127.0.0.1:3000/">127.0.0.1:3000</a> on the host. The app creates a local
+            SQLite database and runs JavaScript and TypeScript immediately.
+          </p>
+          <h3>Friends on the same Wi-Fi</h3>
+          <p>Stop the solo server with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Then run</p>
+          <pre><code>npm run lan</code></pre>
+          <p>
+            Keep the terminal open. Use the printed network address on both devices. If a phone cannot
+            connect, check that the Wi-Fi allows devices to talk to each other and the host firewall allows
+            this app on the private network. LAN mode uses HTTP. Use a trusted private network and separate
+            test passwords.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="judge">
+        <h2><span>04</span> What is Judge0?</h2>
+        <div>
+          <p>
+            Judge0 is a separate service that runs code. CodeArena sends it your Python, C, C++ or Java
+            program and one input at a time. Judge0 runs the program in a sandbox with time and memory limits,
+            then returns the output or an error. CodeArena compares that output with the expected answer and
+            decides the score.
+          </p>
+          <div class="availability">
+            <h3>On this server</h3>
+            <p id="service" role="status">Checking the language catalog…</p>
+            <button type="button" class="text-btn" id="recheck">Check again ↻</button>
+          </div>
+          <details>
+            <summary>Set up Judge0 as a host</summary>
+            <p>
+              Use a dedicated Linux virtual machine with Docker Compose and cgroups v1 including memory and
+              CPU accounting. The supplied stack uses privileged containers. Keep it isolated from personal
+              files and other services.
+            </p>
+            <p>In the project root on the app machine, generate the private configuration.</p>
+            <pre><code>npm run judge:setup</code></pre>
+            <p>
+              Keep <code>.env</code> and <code>judge/judge0.conf</code> private. Transfer
+              <code>judge/compose.yaml</code> and <code>judge/judge0.conf</code> into a private directory on
+              the VM. Give the container user read access to the configuration file.
+            </p>
+            <p>Start the stack in that directory on the VM.</p>
+            <pre><code>docker compose up -d</code></pre>
+            <p>
+              On the app machine, forward the VM’s port over SSH. Replace <code>user@judge-vm</code> with your
+              own SSH login and VM address. Leave the tunnel running.
+            </p>
+            <pre><code>ssh -N -L 2358:127.0.0.1:2358 user@judge-vm</code></pre>
+            <p>In a second terminal at the project root, test all four languages with real programs.</p>
+            <pre><code>npm run judge:check</code></pre>
+            <p>
+              Restart the app and reload the editor. If you already have a private Judge0 instance, configure
+              its URL, credentials and language IDs in <code>.env</code> instead. See the repository README
+              for port options and troubleshooting.
+            </p>
+          </details>
+        </div>
+      </section>
+      <footer><a href="#top">Back to top ↑</a><a class="primary" href="/">Open arena ↗</a></footer>
+    </main>
+  </body>
+</html>

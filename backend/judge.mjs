@@ -67,32 +67,48 @@ export async function runJudge({ source, language, tests, showOutput = false }) 
   });
   for (const test of tests) {
     // Limits also MUST be enforced on Judge0 itself. Network must be disabled at runner level.
-    const job = await request('/submissions?base64_encoded=true&wait=false', {
-      method: 'POST',
-      body: JSON.stringify({
-        source_code: b64(source),
-        language_id: ids[language](),
-        stdin: b64(test.input),
-        cpu_time_limit: 2,
-        wall_time_limit: 5,
-        memory_limit: language === 'java' ? 262144 : 128000,
-        max_processes_and_or_threads: language === 'java' ? 64 : 8,
-        max_file_size: 1024,
-        enable_network: false,
-      }),
-    });
-    if (typeof job.token !== 'string' || !job.token) throw new Error('Invalid judge response');
-    const end = Date.now() + 25000;
-    let result;
-    do {
-      await sleep(450);
-      result = await request(
-        '/submissions/' +
-          encodeURIComponent(job.token) +
-          '?base64_encoded=true&fields=status,stdout,stderr,compile_output,time,memory',
-      );
-    } while ([1, 2].includes(Number(result.status?.id)) && Date.now() < end);
-    const status = Number(result.status?.id);
+    let status, result;
+    // Slow VMs can time out javac before the program starts. Retry only that
+    // infrastructure diagnostic, never a failed program or a syntax error.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const job = await request('/submissions?base64_encoded=true&wait=false', {
+        method: 'POST',
+        body: JSON.stringify({
+          source_code: b64(source),
+          language_id: ids[language](),
+          stdin: b64(test.input),
+          cpu_time_limit: language === 'java' ? 3 : 2,
+          wall_time_limit: language === 'java' ? 10 : 5,
+          memory_limit: language === 'java' ? 262144 : 128000,
+          max_processes_and_or_threads: language === 'java' ? 64 : 8,
+          max_file_size: 1024,
+          enable_network: false,
+        }),
+      });
+      if (typeof job.token !== 'string' || !job.token) throw new Error('Invalid judge response');
+      const end = Date.now() + 25000;
+      do {
+        await sleep(450);
+        result = await request(
+          '/submissions/' +
+            encodeURIComponent(job.token) +
+            '?base64_encoded=true&fields=status,stdout,stderr,compile_output,time,memory',
+        );
+      } while ([1, 2].includes(Number(result.status?.id)) && Date.now() < end);
+      status = Number(result.status?.id);
+      if (
+        language !== 'java' ||
+        status !== 6 ||
+        unb64(result.compile_output).trim() !== 'Compilation time limit exceeded.'
+      )
+        break;
+      if (attempt === 2)
+        return answer(
+          'Judge Unavailable',
+          'The Java compiler timed out before running your program. Try again shortly.',
+        );
+      await sleep(500 * (attempt + 1));
+    }
     if ([1, 2].includes(status)) throw new Error('Judge polling timed out');
     if (!Number.isInteger(status) || status < 3 || status === 13)
       throw new Error('Judge returned an infrastructure error');
@@ -116,10 +132,15 @@ export async function runJudge({ source, language, tests, showOutput = false }) 
             : status === 4
               ? 'Wrong Answer'
               : 'Runtime Error',
-        'A test did not complete successfully.',
+        status === 6 && result.compile_output
+          ? unb64(result.compile_output).slice(0, 1500)
+          : `Test ${passed + 1} failed. Run examples to inspect diagnostics.`,
       );
     if (normalize(output) !== normalize(test.expected))
-      return answer('Wrong Answer', 'A test produced unexpected output.');
+      return answer(
+        'Wrong Answer',
+        `Test ${passed + 1} produced unexpected output. Check boundary cases and whitespace.`,
+      );
     passed++;
   }
   return answer('Accepted', 'All test cases passed.');

@@ -42,11 +42,13 @@ test('Judge0 uses advertised languages, isolated execution limits and regional p
     else process.env.JUDGE0_URL = previous;
   });
   process.env.JUDGE0_URL = 'http://judge.example.test/';
-  let polled = false;
+  let polled = false,
+    jobs = 0;
   globalThis.fetch = async (url, opts) => {
     assert.equal(opts.redirect, 'error');
     if (url.endsWith('/languages')) return Response.json([{ id: 62 }, { id: 71 }]);
     if (opts.method === 'POST') {
+      jobs++;
       const job = JSON.parse(opts.body);
       assert.equal(job.language_id, 62);
       assert.equal(job.max_processes_and_or_threads, 64);
@@ -56,6 +58,11 @@ test('Judge0 uses advertised languages, isolated execution limits and regional p
       return Response.json({ token: 'sample' }, { headers: { 'X-Judge0-Region': 'test-region' } });
     }
     assert.equal(opts.headers['X-Judge0-Region'], 'test-region');
+    if (jobs === 1)
+      return Response.json({
+        status: { id: 6 },
+        compile_output: Buffer.from('Compilation time limit exceeded.').toString('base64'),
+      });
     polled = true;
     return Response.json({ status: { id: 3 }, stdout: Buffer.from('17').toString('base64') });
   };
@@ -67,4 +74,5 @@ test('Judge0 uses advertised languages, isolated execution limits and regional p
   });
   assert.equal(r.status, 'Accepted');
   assert.equal(polled, true);
+  assert.equal(jobs, 2);
 });
