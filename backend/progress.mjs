@@ -6,7 +6,7 @@ export async function startClock(db, user, id) {
   if (!q) return null;
   await db.run(
     'INSERT INTO practice_clock(user_id,question_id,started,deadline) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
-    [user, id, now, now + randomInt(3, 9) * 60000],
+    [user, id, now, now + randomInt(8, 16) * 60000],
   );
   const t = await db.get('SELECT * FROM practice_clock WHERE user_id=? AND question_id=?', [user, id]);
   const hintAt = +t.started + 60000;

@@ -788,6 +788,7 @@ for (const [i, [id, title, topic, description, hint, solve, cost = 'O(n)']] of s
     quiz_question: 'What is the output for ' + check + '?',
     options,
     answer: output(check),
+    explanation: hint + ' ' + snapshot(id, read(check)) + ' Final result: ' + output(check) + '.',
     tests,
   });
   programs[id] =

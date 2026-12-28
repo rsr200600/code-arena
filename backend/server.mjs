@@ -1,3 +1,4 @@
+import { explanation } from '../database/practice.mjs';
 import { quizService, quizBoard, botId } from './quiz.mjs';
 import { progress, startClock, speedAward } from './progress.mjs';
 import { randomInt } from 'node:crypto';
@@ -568,7 +569,15 @@ export async function createApp({
           getStats(db, user),
           Promise.all(['all', ...slugs].map(async (l) => [l, await rank(db, l)])),
         ]);
-        for (const q of questions) if (stats.solvedIds.includes(q.id)) q.solution = reference(q.id);
+        const answered = await db.all(
+          'SELECT q.id,q.quiz_answer FROM daily_checks d JOIN questions q ON q.id=d.question_id WHERE d.user_id=? AND d.day=?',
+          [user.id, utcDay(Date.now())],
+        );
+        const solutions = new Map(answered.map((q) => [q.id, q.quiz_answer]));
+        for (const q of questions) {
+          if (stats.solvedIds.includes(q.id)) q.solution = reference(q.id);
+          if (solutions.has(q.id)) q.checkResult = { answer: solutions.get(q.id), why: explanation(q.id) };
+        }
         return json(res, 200, {
           user: publicUser(user),
           questions,

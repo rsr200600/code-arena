@@ -34,10 +34,6 @@ const paints = [
   '#489dff',
   '#fa5664',
 ];
-function fighterBody(id, mood = '') {
-  const n = Object.keys(fighters).indexOf(id);
-  return `<span class="unit chassis-${n % 5} visor-${n % 4} ${mood}" aria-hidden="true" style="--paint:${paints[n]}"><i class="boots"></i><i class="vest"></i><i class="helm"><i class="mask"></i></i><i class="glove"></i><i class="glove front"></i></span>`;
-}
 let quizMode = false,
   match = null,
   quizOffset = 0,
@@ -50,21 +46,6 @@ function resetQuiz() {
   quizMode = false;
   match = null;
 }
-function tone(hit) {
-  if (!sound || !audioContext) return;
-  const a = audioContext,
-    o = a.createOscillator(),
-    g = a.createGain(),
-    t = a.currentTime;
-  o.type = hit ? 'sine' : 'triangle';
-  o.frequency.setValueAtTime(hit ? 480 : 180, t);
-  o.frequency.exponentialRampToValueAtTime(hit ? 930 : 55, t + 0.18);
-  g.gain.setValueAtTime(0.09, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.23);
-  o.connect(g).connect(a.destination);
-  o.start();
-  o.stop(t + 0.24);
-}
 function modeSwitch() {
   return `<div class="modes"><button data-duel="coding" aria-pressed="${!quizMode}">${icon('code')} Coding duel</button><button data-duel="quiz" aria-pressed="${quizMode}">${icon('bolt')} Quiz fight</button></div>`;
 }
@@ -72,7 +53,7 @@ function quizPage() {
   const m = match;
   const top = title(
     'Battle Zone',
-    '15 questions · 15 seconds each · +15 correct / −15 wrong or missed',
+    '15 questions · 30 seconds each · +15 correct / −15 wrong or missed',
     `<button data-duel="audio" class="secondary">Sound ${sound ? 'on' : 'off'}</button>`,
   );
   if (!m)
@@ -86,62 +67,7 @@ function quizPage() {
  <div class="profile-layout match-forms"><section class="card"><h2>Host a quiz</h2><p>Share a private code with a friend. Round one starts when they join.</p><button class="primary" data-duel="create">Create quiz room</button></section>
  <form id="quizJoin" class="card"><h2>Join a friend</h2><label class="form-label" for="quizCode">Room code</label><input id="quizCode" class="control form-field" required maxlength="8" pattern="[A-Fa-f0-9]{8}" placeholder="8-character code"><button class="primary">Join quiz</button></form></div>`
     );
-  const waiting = m.phase === 'waiting',
-    end = m.phase === 'finished',
-    show = m.phase === 'reveal',
-    locked = m.mine != null;
-  const sides = m.players
-    .map((p, i) => {
-      const hit = show ? m.delta[i] > 0 : end ? m.winner === p.id : false;
-      const mood = show || (end && m.winner) ? (hit ? 'strike' : 'droop') : '';
-      const status = waiting
-        ? p
-          ? 'Ready'
-          : 'Searching…'
-        : end
-          ? hit
-            ? p.id === 'arena-bot'
-              ? 'Winner'
-              : 'Winner · +30 XP'
-            : m.winner
-              ? 'Runner-up'
-              : 'Draw'
-          : show
-            ? (hit ? '+15' : '−15') + ' · ' + E(m.choices[m.picks[i]] ?? 'Time up')
-            : m.locked[i]
-              ? 'Locked in'
-              : 'Thinking…';
-      return `<div class="contender ${mood}"><b>${p ? E(p.id === 'arena-bot' ? 'Circuit Bot' : p.handle) + (m.side === i ? ' · You' : '') : 'Player 2'}</b><div class="fighter-stage">${p ? fighterBody(fighterId(p), mood) : '?'}</div><strong>${m.score[i]}</strong><span>${status}</span></div>`;
-    })
-    .join('<em>VS</em>');
-  const stage = `<div class="ring">${sides}</div>`;
-  if (waiting)
-    return (
-      top +
-      `<section class="card fight">${stage}<h2>${m.quick ? 'Searching for a rival' : 'Share your quiz code'}</h2>${m.quick ? 'Circuit Bot joins in' : `<div class="battle-code">${E(m.code)}</div>Room expires in`} <b id="quizClock"></b><p><button class="secondary" data-duel="cancel">Cancel</button></p></section>`
-    );
-  if (end)
-    return (
-      top +
-      `<section class="card fight">${stage}<h2>${m.winner ? (m.winner === user().id ? 'Victory! +30 XP' : E(m.players[1 - m.side].handle) + ' wins') : 'Match drawn'}</h2>
- <p>You answered ${m.history.filter((h) => h.delta[m.side] > 0).length} of 15 correctly.</p><button class="primary" data-duel="reset">Play again</button> <button class="secondary" data-duel="ranks">Quiz leaderboard</button>
- <h3>Round recap</h3>${m.history.map((h, i) => `<details><summary>${i + 1}. ${E(h.prompt)} · ${h.delta[m.side] > 0 ? '+15' : '−15'}</summary>Answer: ${E(h.answer)}<p>${h.picks.map((v, j) => E(m.players[j].handle) + ' → ' + E(v)).join(' · ')}</p></details>`).join('')}</section>`
-    );
-  return (
-    top +
-    `<section class="card fight">${stage}<div class="round-meta"><b>${m.round + 1} / 15 &nbsp; · &nbsp; ${E(m.topic)}</b><strong id="quizClock"></strong></div><div class="progress"><span id="timeBar"></span></div>
- <h2>${E(m.prompt)}</h2><div class="answers">${m.choices.map((v, i) => `<button data-duel="answer" data-index="${i}" ${locked || show ? 'disabled' : ''} class="${show && i === m.correct ? 'right' : m.mine === i ? (show ? 'miss' : 'picked') : ''}"><b>${'ABCD'[i]}</b>${E(v)}</button>`).join('')}</div>
- <p role="status">${show ? 'Correct answer · ' + E(m.choices[m.correct]) : locked ? 'Locked in. Waiting for your rival…' : 'Pick one answer. You can’t change it once locked.'}</p></section>`
-  );
-}
-function showQuizTime() {
-  const el = document.getElementById('quizClock');
-  if (!el || !match) return;
-  const left = Math.max(0, match.deadline - (Date.now() + quizOffset));
-  el.textContent =
-    match.phase === 'reveal' ? 'Next in ' + Math.ceil(left / 1000) : timeFmt(Math.ceil(left / 1000));
-  const bar = document.getElementById('timeBar');
-  if (bar) bar.style.width = Math.min(100, (100 * left) / (match.phase === 'playing' ? 15000 : 2600)) + '%';
+  return matchView(m);
 }
 async function sendMatch(action, body = {}) {
   const version = ++revision;
@@ -165,7 +91,9 @@ async function sendMatch(action, body = {}) {
     if (m.phase === 'playing' && m.round === 0 && !m.locked.some(Boolean) && page !== 'battles')
       toast('Quiz started · return to Battle Zone');
     quizMode = true;
-    if (m.phase === 'reveal') tone(m.delta[m.side] > 0);
+    if (m.phase === 'playing' && !m.locked.some(Boolean)) soundEffect('start');
+    if (m.phase === 'reveal') soundEffect(m.delta[m.side] > 0 ? 'hit' : 'miss');
+    if (m.phase === 'finished') soundEffect(m.winner === user().id ? 'victory' : 'end');
     if (page === 'battles') {
       render();
       showQuizTime();
@@ -193,13 +121,11 @@ setInterval(async () => {
   } finally {
     syncing = false;
   }
-}, 550);
+}, 400);
 async function playMatch(action, body) {
   if (syncing && action !== 'answer' && action !== 'cancel') return;
-  if (window.AudioContext && sound) {
-    audioContext ??= new AudioContext();
-    audioContext.resume().catch(() => {});
-  }
+  enableAudio();
+  if (action === 'answer') soundEffect('lock');
   syncing = true;
   try {
     await sendMatch(action, body);
@@ -216,9 +142,19 @@ document.addEventListener('click', (event) => {
   const b = event.target.closest('[data-duel]');
   if (!b) return;
   const a = b.dataset.duel;
+  if (a === 'clock') {
+    toggleClock();
+    return;
+  }
   if (a === 'audio') {
     sound = !sound;
+    savePreference('sound', sound);
     b.textContent = sound ? 'Sound on' : 'Sound off';
+    b.setAttribute('aria-pressed', String(sound));
+    if (sound) {
+      enableAudio();
+      soundEffect('lock');
+    }
     return;
   }
   if (a === 'quiz' || a === 'coding' || a === 'reset') {
@@ -236,3 +172,173 @@ document.addEventListener('click', (event) => {
   if (a === 'answer') document.querySelectorAll('[data-duel=answer]').forEach((btn) => (btn.disabled = true));
   playMatch(a, { id: match?.id, round: match?.round, choice: Number(b.dataset.index) });
 });
+
+let hideClock = false,
+  lastTick = '';
+try {
+  sound = localStorage.getItem('arena-sound') !== 'false';
+  hideClock = localStorage.getItem('arena-hideClock') === 'true';
+} catch {}
+function savePreference(k, v) {
+  try {
+    localStorage.setItem('arena-' + k, String(v));
+  } catch {}
+}
+function enableAudio() {
+  if (!sound || !window.AudioContext) return;
+  try {
+    audioContext ??= new AudioContext();
+    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
+  } catch {}
+}
+function soundEffect(event) {
+  const ctx = audioContext;
+  if (!sound || !ctx || document.hidden) return;
+  // Short synthesized interface effects, with distinct envelopes for success and error.
+  const [from, to, duration, level, wave] = {
+    lock: [640, 440, 0.075, 0.05, 'sine'],
+    tick: [720, 600, 0.056, 0.035, 'sine'],
+    hit: [400, 1300, 0.24, 0.08, 'sine'],
+    miss: [230, 74, 0.34, 0.095, 'triangle'],
+    victory: [180, 1070, 0.62, 0.1, 'triangle'],
+    end: [250, 112, 0.45, 0.07, 'sine'],
+    start: [330, 600, 0.13, 0.05, 'sine'],
+  }[event];
+  const o = ctx.createOscillator(),
+    g = ctx.createGain(),
+    now = ctx.currentTime;
+  o.type = wave;
+  o.frequency.setValueAtTime(from, now);
+  o.frequency.exponentialRampToValueAtTime(to, now + duration);
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(level, now + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  o.connect(g).connect(ctx.destination);
+  o.start();
+  o.stop(now + duration + 0.01);
+}
+function clockSwitch() {
+  return `<button class="text-btn clock-toggle" data-duel="clock" aria-pressed="${hideClock}">${icon('clock')} ${hideClock ? 'Show' : 'Hide'} timer</button>`;
+}
+function toggleClock() {
+  hideClock = !hideClock;
+  savePreference('hideClock', hideClock);
+  document.querySelectorAll('.clock-toggle').forEach((b) => (b.outerHTML = clockSwitch()));
+  showQuizTime();
+  updateClock();
+}
+function dial(id, label) {
+  return `<div class="dial" id="${id}" role="timer" aria-label="${label}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="100"/><circle cx="50" cy="50" r="46" pathLength="100"/></svg><div>${icon('clock')}<b></b><small>${label}</small></div></div>`;
+}
+function drawDial(el, left, total) {
+  const sec = Math.ceil(Math.max(0, left) / 1000);
+  el.classList.toggle('hidden-time', hideClock);
+  el.classList.toggle('urgent', !hideClock && sec <= 5);
+  el.style.setProperty('--left', Math.max(0, Math.min(100, (100 * left) / total)));
+  const text = hideClock ? 'Hidden' : total > 60000 ? timeFmt(sec) : String(sec);
+  if (el.querySelector('b').textContent !== text) el.querySelector('b').textContent = text;
+}
+function showQuizTime() {
+  const el = document.querySelector('#quizClock');
+  if (!el || !match) return;
+  const left = match.deadline - Date.now() - quizOffset;
+  drawDial(el, left, match.duration);
+  const tick = match.id + ':' + match.round + ':' + Math.ceil(left / 1000);
+  if (
+    !hideClock &&
+    match.phase === 'playing' &&
+    match.mine == null &&
+    left > 0 &&
+    left <= 5000 &&
+    tick !== lastTick
+  ) {
+    lastTick = tick;
+    soundEffect('tick');
+  }
+}
+function pickLabel(name, letter, value, delta) {
+  const correct = delta == null || delta > 0;
+  return `<div class="pick-row ${delta == null ? 'key' : correct ? 'right' : 'miss'}"><div>${name}</div><b>${letter ? '<i>' + E(letter) + '</i>' : ''}${E(value)}</b><span>${icon(correct ? 'check' : 'close')} ${delta == null ? 'Correct' : delta > 0 ? '+15' : '−15'}</span></div>`;
+}
+function compareAnswers(h, side) {
+  return `<div class="comparison">
+ ${pickLabel('Your answer', h.letters?.[side], h.picks[side], h.delta[side])}
+ ${pickLabel('Opponent’s answer', h.letters?.[1 - side], h.picks[1 - side], h.delta[1 - side])}
+ ${pickLabel('Correct answer', h.correctLetter, h.answer)}
+ </div>`;
+}
+function matchView(m) {
+  const waiting = m.phase === 'waiting',
+    end = m.phase === 'finished',
+    show = m.phase === 'reveal',
+    locked = m.mine != null;
+  const sides = [m.side, 1 - m.side].map((i) => {
+    const p = m.players[i],
+      me = i === m.side;
+    const hit = show ? m.delta[i] > 0 : end && m.winner === p.id;
+    const mood = show || (end && m.winner) ? (hit ? 'strike' : 'droop') : '';
+    const status = waiting
+      ? p
+        ? 'Ready'
+        : 'Searching…'
+      : end
+        ? hit
+          ? 'Winner'
+          : m.winner
+            ? 'Runner-up'
+            : 'Draw'
+        : show
+          ? hit
+            ? 'Correct'
+            : m.picks[i] === null
+              ? 'Time up'
+              : 'Incorrect'
+          : m.locked[i]
+            ? 'Locked in'
+            : 'Choosing…';
+    return `<div class="contender ${mood}"><div class="fighter-stage">${p ? portrait(p, 'duelist') : '?'}</div>
+ <div class="score-info"><small>${me ? 'You' : 'Opponent'}</small><b>${p ? E(p.id === 'arena-bot' ? 'Circuit Bot' : p.handle) : 'Waiting'}</b><strong>${m.score[i]}</strong>
+ <span>${mood ? icon(hit ? 'check' : 'close') : ''}${status}</span></div></div>`;
+  });
+  const center = end
+    ? '<em>VS</em>'
+    : dial(
+        'quizClock',
+        waiting ? (m.quick ? 'Match' : 'Room') : show ? (m.round === 14 ? 'Results' : 'Next') : 'Sec',
+      );
+  const stage = `<div class="ring">${sides[0]}${center}${sides[1]}</div>`;
+  const tools = `<div class="ring-tools"><b>${icon('swords')} Quiz fight</b>${!end ? clockSwitch() : ''}<button data-duel="audio" class="text-btn" aria-pressed="${sound}">Sound ${sound ? 'on' : 'off'}</button></div>`;
+  let body;
+  if (waiting)
+    body = `<h2>${m.quick ? 'Searching for a rival' : 'Share your quiz code'}</h2>${m.quick ? 'Circuit Bot joins after 12 seconds.' : `<div class="battle-code">${E(m.code)}</div>Send this code to a friend. The quiz starts when they join.`}<p><button class="secondary" data-duel="cancel">Cancel</button></p>`;
+  else if (end)
+    body = `<h2>${m.winner ? (m.winner === user().id ? 'Victory! +30 XP' : E(m.players[1 - m.side].handle) + ' wins') : 'Match drawn'}</h2>
+ <p>You answered ${m.history.filter((h) => h.delta[m.side] > 0).length} of 15 correctly.</p><button class="primary" data-duel="reset">Play again</button> <button class="secondary" data-duel="ranks">Quiz leaderboard</button>
+ <h3>Round recap</h3>${m.history.map((h, i) => `<details><summary>${i + 1}. ${E(h.prompt)} · ${h.delta[m.side] > 0 ? '+15' : '−15'}</summary>${compareAnswers(h, m.side)}</details>`).join('')}`;
+  else {
+    const markers = Array.from(
+      { length: 15 },
+      (_, i) => `<i class="${i === m.round ? 'now' : i < m.round ? 'past' : ''}"></i>`,
+    ).join('');
+    body = `<div class="round-meta"><b>${m.round + 1} / 15</b><div>${markers}</div>${E(m.topic)}</div><h2>${E(m.prompt)}</h2>`;
+    if (show) {
+      const right = m.delta[m.side] > 0;
+      body +=
+        `<div class="response ${right ? 'good' : 'bad'}" role="status">${icon(right ? 'checkcircle' : 'close')} ${right ? 'Correct!' : m.mine === null ? 'Time’s up' : 'Incorrect'} ${right ? '+15' : '−15'} points</div>` +
+        compareAnswers(
+          {
+            picks: m.picks.map((i) => m.choices[i] ?? 'No answer'),
+            letters: m.picks.map((i) => 'ABCD'[i]),
+            answer: m.choices[m.correct],
+            correctLetter: 'ABCD'[m.correct],
+            delta: m.delta,
+          },
+          m.side,
+        );
+    } else {
+      body += `<div class="answers">${m.choices.map((v, i) => `<button data-duel="answer" data-index="${i}" ${locked ? 'disabled' : ''} class="${m.mine === i ? 'picked' : ''}"><b>${'ABCD'[i]}</b>${E(v)}${m.mine === i ? icon('lock') : ''}</button>`).join('')}</div>
+ <p role="status">${locked ? `Your answer is locked · ${'ABCD'[m.mine]}. Waiting for your opponent…` : 'Choose once to lock in · +15 correct / −15 wrong or missed'}</p>`;
+    }
+  }
+  return `<section class="card fight ${m.phase}">${tools}${stage}${body}</section>`;
+}

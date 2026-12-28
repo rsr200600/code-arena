@@ -128,13 +128,16 @@ function updateClock() {
     wait = timing.hintAt - now;
   const got = stats().solvedIds.includes(timing.id);
   const amount = Math.ceil((3 * left) / (timing.deadline - timing.hintAt + 60000)) * 5;
-  el.textContent = got
-    ? 'Solved · keep practicing'
-    : left > 0
-      ? `+${amount} speed XP · ${timeFmt(Math.ceil(left / 1000))} remaining`
-      : 'Speed window closed · base XP still available';
+  if (got || left <= 0)
+    el.textContent = got ? 'Solved · keep practicing' : 'Speed window closed · base XP still available';
+  else {
+    if (!el.querySelector('.dial'))
+      el.innerHTML = `<div class="bonus-box">${dial('practiceClock', 'Left')}<b></b>${clockSwitch()}</div>`;
+    drawDial(el.querySelector('.dial'), left, timing.deadline - timing.hintAt + 60000);
+    el.querySelector('.bonus-box>b').textContent = '+' + amount + ' speed XP';
+  }
   if (!hint) return;
-  if (wait > 0) hint.textContent = 'Hint unlocks in ' + Math.ceil(wait / 1000) + 's';
+  if (wait > 0) hint.textContent = hideClock ? '' : 'Hint unlocks in ' + Math.ceil(wait / 1000) + 's';
   else if (timing.hint != null) {
     if (!hint.querySelector('details'))
       hint.innerHTML = `<details><summary>Reveal hint</summary><p>${E(timing.hint)}</p></details>`;
@@ -163,6 +166,13 @@ document.addEventListener('change', (e) => {
     } catch {}
     render();
     document.querySelector('.prefs').open = true;
+  }
+  if (e.target.id === 'traceRate') {
+    playbackDelay = Number(e.target.value);
+    if (playTimer) {
+      stopTrace();
+      replay('play');
+    }
   }
   if (e.target.id === 'scrub') {
     stopTrace();
@@ -200,5 +210,14 @@ function learn(c) {
                 : /Sorting|Searching/.test(topic)
                   ? ['search', '8hly31xKli0']
                   : ['scan', '8hly31xKli0'];
-  return `<div class="learn">Learn while you solve · ${E(topic)}<br><a target="_blank" rel="noopener" href="guide.html#${id}">Read the pattern ↗</a> &nbsp; <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${video}">Watch a lesson ↗</a>${lessons[c.id] ? ' &nbsp; <button class="text-btn" data-action="reveal">Replay example</button>' : ''}</div>`;
+  return `<div class="learn">Learn while you solve · ${E(topic)}<br><a target="_blank" rel="noopener" href="patterns.html#${id}">Read the pattern ↗</a> &nbsp; <a target="_blank" rel="noopener" href="https://www.youtube.com/watch?v=${video}">Watch a lesson ↗</a>${lessons[c.id] ? ' &nbsp; <button class="text-btn" data-action="reveal">Replay example</button>' : ''}</div>`;
 }
+
+document.addEventListener('click', (e) => {
+  const target = e.target.closest('[data-frame]');
+  if (!target) return;
+  stopTrace();
+  step = Number(target.dataset.frame);
+  document.querySelector('#trace').innerHTML = lesson();
+  document.querySelector('[data-frame="' + step + '"]').focus({ preventScroll: true });
+});

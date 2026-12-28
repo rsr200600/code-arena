@@ -23,22 +23,22 @@ Open [How to play](http://127.0.0.1:3000/guide.html) from sign-in or the sidebar
 
 1. Run `npm run lan` on the host. Open the printed IPv4 address on **both** devices connected to the same trusted network. The launcher selects a private address. Set `HOST` to the desired private IPv4 address in `.env` if more than one adapter is available.
 2. Sign in with different accounts. In Battle Zone, create a room. Share its link or eight-character code. The link fills in the code for the other player.
-3. The second player selects Join room. Open the battle challenge on both devices. A complete submission passing all tests before the deadline wins. Runs and practice checks do not decide the winner. Forfeiting gives the other player the win. Rooms refresh every three seconds and active rooms resume after a reload.
+3. The second player selects Join room. Open the battle challenge on both devices. A complete submission passing all tests before the deadline wins. Runs and practice checks do not decide the winner. Forfeiting gives the other player the win. Coding rooms refresh every second and active rooms resume after a reload.
 4. Check the Duel wins tab on the leaderboard. Its seven-day window uses room start time.
 
 For automatic pairing, both players choose **Quick match** in Battle Zone. The server pairs waiting players in arrival order and reveals a random easy challenge once both are in. After 12 seconds without an opponent a labeled Circuit Bot joins. In coding mode it simulates a completion after 90–509 seconds. A stale coding search expires after 60 seconds. Leave the queue to cancel early. A private room never enters the queue.
 
-Choose **My Profile** or the fighter name in Battle Zone to preview and equip one of 20 fighters. Your choice follows your account across devices and leaderboards. The original eight keep their full-body artwork. CSS components animate all twenty fighters in quiz mode. Fighters have identical scoring rules.
+Choose **My Profile** or the fighter name in Battle Zone to preview and equip one of 20 fighters. Your choice follows your account across devices and leaderboards. All twenty have full-body portraits. CSS components animate all twenty fighters in quiz mode. Fighters have identical scoring rules.
 
 If the second device cannot reach the host, check private-network firewall access and Wi-Fi client isolation. LAN mode uses HTTP. Use test passwords on a trusted network. Bind to loopback with `npm start` for solo use. This development server is not a public deployment.
 
 ## Quiz fight
 
-Choose **Battle Zone → Quiz fight**. Create a quiz room and share the code, or use Quick match. The quiz bot chooses independently with a randomized delay and a 66% chance of getting each answer right. Each match draws 15 questions without replacement. Edit the 100 originals in `database/quiz-bank.mjs`, putting the correct answer first. The server shuffles questions and options when a match starts.
+Choose **Battle Zone → Quiz fight**. Create a quiz room and share the code, or use Quick match. The quiz bot chooses independently with a randomized delay and a per-match 65–85% chance of getting each answer right. Each match draws 15 questions without replacement. Edit the 100 originals in `database/quiz-bank.mjs`, putting the correct answer first. The server shuffles questions and options when a match starts.
 
-The server accepts a single choice per player during a 15-second round. Answers reveal for 2.6 seconds once both players lock or time expires. Correct answers earn 15 points. Wrong or missed answers cost 15. Winners earn 30 XP and ties have no win bonus. The leaderboard totals completed quiz points, including games against bots. Bots have no rank.
+The server accepts a single choice per player during a 30-second round. Answers reveal for 8 seconds once both players lock or time expires. Correct answers earn 15 points. Wrong or missed answers cost 15. Winners earn 30 XP and ties have no win bonus. The leaderboard totals completed quiz points, including games against bots. Bots have no rank.
 
-Run **one** app server. It serializes match transitions and persists rounds in the database. Clients poll every 550 ms and show a countdown based on server time. Refreshing resumes an active match. Leaving a match running will incur timeout penalties. Use separate accounts and test both tabs of Battle Zone on a private LAN before deployment.
+Run **one** app server. It serializes match transitions and persists rounds in the database. Clients poll every 400 ms and show a countdown based on server time. Refreshing resumes an active match. Leaving a match running will incur timeout penalties. Use separate accounts and test both tabs of Battle Zone on a private LAN before deployment.
 
 ## Solve a challenge
 
@@ -68,7 +68,7 @@ Judge0 receives source and test inputs. Use a service you control and protect it
 ## Progress and storage
 
 - Each new accepted problem and language pair earns 20, 50 or 100 ranked XP depending on difficulty. Rankings use accepted pairs, then ranked XP, time and handle. Repeated submissions cannot farm XP.
-- Correct practice earns 20 XP once per question. Daily missions use UTC. Previously cleared quizzes can count toward a new day’s missions without awarding repeat XP. Levels advance every 250 total XP. The per-player daily selection includes onboarding tasks on day one. Completing tasks grants XP automatically on refresh. Opening a problem starts a persisted 3–8 minute window. First acceptance earns 15, 10 or 5 extra XP depending on the third of that window. Hints unlock after a minute. Bonus XP is excluded from solution rankings.
+- Correct practice earns 20 XP once per question. Daily missions use UTC. Previously cleared quizzes can count toward a new day’s missions without awarding repeat XP. Levels advance every 250 total XP. The per-player daily selection includes onboarding tasks on day one. Completing tasks grants XP automatically on refresh. Opening a problem starts a persisted 8–15 minute window. First acceptance earns 15, 10 or 5 extra XP depending on the third of that window. Hints unlock after a minute. Bonus XP is excluded from solution rankings.
 - Eight demonstration scores live in `demo_scores`, separately from account records and real rankings. Set `DEMO_PLAYERS=false` and restart to hide them. Sign-in history starts after this upgrade. Session summaries group events between consecutive sign-ins, across devices.
 - Earlier generated placeholder problems stay out of the catalog. Existing results remain stored.
 - To use PostgreSQL, set `DATABASE_URL`. A development container is available with `docker compose -f database/docker-compose.yml up -d`. Switching databases does not migrate records. PostgreSQL was not verified in the local test run.

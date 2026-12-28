@@ -1,6 +1,8 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { bank } from '../database/quiz-bank.mjs';
 export const botId = 'arena-bot';
+export const roundMs = 30000,
+  revealMs = 8000;
 const fail = (status, message) => {
   throw Object.assign(Error(message), { status });
 };
@@ -13,6 +15,9 @@ function shuffle(items) {
   return a;
 }
 function deck() {
+  // Decide the bot's skill and picks before play. Never read its rival's answers.
+  const accuracy = randomInt(65, 86);
+  const speed = randomInt(3500, 7000);
   return shuffle(bank)
     .slice(0, 15)
     .map(({ topic, prompt, options }) => {
@@ -23,8 +28,11 @@ function deck() {
         prompt,
         choices,
         key,
-        delay: randomInt(2500, 13500),
-        pick: randomInt(100) < 66 ? key : (key + randomInt(1, 4)) % 4,
+        delay: Math.min(
+          roundMs - 2500,
+          speed + prompt.length * 55 + randomInt(0, 8500) + (randomInt(5) === 0 ? 5500 : 0),
+        ),
+        pick: randomInt(100) < accuracy ? key : (key + randomInt(1, 4)) % 4,
       };
     });
 }
@@ -77,7 +85,7 @@ export function quizService(db, clock = Date.now) {
       const q = s.cards[s.round];
       if (m.phase === 'playing') {
         if (m.guest === botId && at >= s.at + q.delay) s.picks[1] = q.pick;
-        const end = s.at + 15000;
+        const end = s.at + roundMs;
         if (at < end && s.picks.includes(null)) break;
         s.delta = s.picks.map((v, i) => {
           const d = v === q.key ? 15 : -15;
@@ -87,14 +95,16 @@ export function quizService(db, clock = Date.now) {
         s.history.push({
           prompt: q.prompt,
           answer: q.choices[q.key],
+          letters: s.picks.map((x) => (x === null ? null : 'ABCD'[x])),
+          correctLetter: 'ABCD'[q.key],
           picks: s.picks.map((x) => q.choices[x] ?? 'Timeout'),
           delta: s.delta,
         });
         m.phase = 'reveal';
         s.at = Math.min(end, at);
       }
-      if (at < s.at + 2600) break;
-      s.at += 2600;
+      if (at < s.at + revealMs) break;
+      s.at += revealMs;
       if (s.round === 14) {
         m.phase = 'finished';
         m.ended = s.at;
@@ -129,8 +139,10 @@ export function quizService(db, clock = Date.now) {
       score: s.score,
       winner: m.winner,
       now: clock(),
+      duration: m.phase === 'playing' ? roundMs : m.phase === 'reveal' ? revealMs : s.quick ? 12000 : 600000,
       deadline:
-        s.at + (m.phase === 'waiting' ? (s.quick ? 12000 : 600000) : m.phase === 'playing' ? 15000 : 2600),
+        s.at +
+        (m.phase === 'waiting' ? (s.quick ? 12000 : 600000) : m.phase === 'playing' ? roundMs : revealMs),
       players: [m.host, m.guest].map((id) => players.find((p) => p.id === id) || null),
       ...(q
         ? {

@@ -94,6 +94,7 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
     400,
   );
   assert.equal((await request('/clock', 'POST', { id: 'py-sum' }, a.cookie)).data.hint, undefined);
+  assert.ok(boot.questions.every((q) => !q.checkResult));
   assert.equal(boot.stats.solved, 0);
   assert.ok(boot.questions.every((q) => !q.solution));
   assert.ok(boot.questions.some((q) => q.language === 'javascript'));
@@ -134,6 +135,7 @@ test('accounts, real persisted practice, rankings, drafts, and private battles',
   );
   boot = (await request('/bootstrap', 'GET', undefined, a.cookie)).data;
   assert.equal(boot.stats.practiceXP, 20);
+  assert.equal(boot.questions.find((q) => q.id === 'py-sum').checkResult.answer, '0 1');
   assert.equal(boot.stats.missions.checks, 1);
   // Simulate a returning player who already earned XP yesterday.
   const yesterday = Date.now() - 86400000;

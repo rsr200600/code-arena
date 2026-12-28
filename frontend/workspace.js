@@ -105,6 +105,19 @@ function diagram(id, current, lit, frame = step) {
  ${current.map((value, i) => `<div class="cell ${lit.includes(i) ? 'lit' : ''}"><small>${String(i).padStart(2, '0')}</small>${E(value)}</div>`).join('')}</div>`
   );
 }
+function practiceCard(c, s, done) {
+  const feedback = challenges().find((q) => q.id === c.id)?.checkResult;
+  const choice = done ? feedback?.answer : quizChoice;
+  const result = done
+    ? `<b>${icon('checkcircle')} Correct · ${E(choice ?? 'Complete')}</b> ${E(feedback?.why || '')}${lessons[c.id] ? '<button class="text-btn" data-action="reveal">Watch example →</button>' : ''}`
+    : choice
+      ? `<b>${icon('close')} Try again · You chose ${E(choice)}</b>${learn(c)}`
+      : 'Choose one answer. You can retry without losing XP.';
+  return `<section class="card wide-card quiz"><div class="practice-banner"><h2>${icon('target')} Practice check</h2><span class="pill">${s.quizIds.includes(c.id) ? 'XP earned' : '+20 practice XP'}</span></div><p>${E(c.quiz_question)}</p>
+ <div class="quiz-options">${c.quiz_options.map((v, i) => `<button ${done ? 'disabled' : ''} data-action="quiz" data-value="${E(v)}" class="${choice === v ? (done ? 'correct' : 'wrong') : ''}"><b>${'ABCD'[i]}</b>${E(v)}${choice === v ? icon(done ? 'check' : 'close') : ''}</button>`).join('')}</div>
+ <div role="status" class="quiz-result ${choice ? (done ? 'good' : 'bad') : ''}">${result}</div></section>`;
+}
+let playbackDelay = 3400;
 function lesson() {
   const lesson = lessons[activeChallenge.id];
   if (!lesson) return '';
@@ -116,11 +129,21 @@ function lesson() {
     stats().solvedIds.includes(activeChallenge.id) || stats().quizIds.includes(activeChallenge.id);
   return `<div class="trace-heading"><div><div class="kicker">${completed ? 'Solution replay' : 'Visual guide'} &nbsp; / &nbsp; Example 01</div><h2>${E(name)}</h2></div>
  <span class="pill">${step + 1} / ${frames.length}</span></div>
- <div class="trace-stage">${diagram(activeChallenge.id, current, lit)}
- <p aria-live="polite">${E(caption)}</p></div>
+ <div class="trace-stage"><div class="trace-visual">${diagram(activeChallenge.id, current, lit)}
+ <div class="trace-legend"><i></i> Active step</div></div>
+ <aside class="trace-note" aria-live="polite"><small>${last ? 'Final step' : step === 0 ? 'Start here' : 'Step ' + (step + 1)}</small>
+ <p>${E(caption)}</p>${last ? `<div class="trace-output">Output <code>${E(activeChallenge.examples[0]?.expected ?? '')}</code></div>` : ''}</aside></div>
+ <div class="trace-timeline">${frames.map((f, n) => `<button data-frame="${n}" aria-label="Step ${n + 1}" aria-current="${step === n ? 'step' : 'false'}" class="${step > n ? 'past' : ''}">${n + 1}</button>`).join('')}</div>
  <input type="range" id="scrub" aria-label="Guide step" min="0" max="${frames.length - 1}" value="${step}"><div class="trace-controls"><button class="secondary" data-action="prev" ${step ? '' : 'disabled'}>Back</button>
  <button class="primary" data-action="play">${playTimer ? 'Pause' : last ? 'Replay' : 'Play'}</button>
  <button class="secondary" data-action="next" ${last ? 'disabled' : ''}>Next</button>
+ <select aria-label="Playback speed" id="traceRate">${[
+   [5100, 'Slow'],
+   [3400, 'Normal'],
+   [1700, 'Fast'],
+ ]
+   .map(([ms, v]) => `<option value="${ms}" ${ms === playbackDelay ? 'selected' : ''}>${v}</option>`)
+   .join('')}</select>
  <span class="muted">Time ${E(time)} · Space ${E(space)}</span></div>
  <p>${E(idea)}</p>
  ${solution ? '<details class="solution"><summary>Reference solution · JavaScript</summary><pre>' + E(solution) + '</pre></details>' : '<small class="muted">Pass all tests to unlock the reference solution.</small>'}`;
@@ -147,7 +170,7 @@ function replay(action) {
       playTimer = setInterval(() => {
         if (++step >= last) stopTrace();
         draw();
-      }, 2200);
+      }, playbackDelay);
   }
   draw();
   if (action === 'reveal') document.querySelector('#trace').scrollIntoView({ block: 'center' });
@@ -210,7 +233,7 @@ function workspacePage() {
  <button class="primary" data-action="submit-code" ${!canRun || submitting ? 'disabled' : ''}>${submitting ? 'Running…' : 'Submit code'}</button></div>
  <div class="editor-note">${canRun ? (['javascript', 'typescript'].includes(language) ? 'Read input as a string with input. Print with console.log().' : 'Read standard input and print your answer.') : 'Draft only. Switch to a ready language to run your code.'} ${s.accepted.includes(key()) ? '✓ Solved in ' + label(language) : ''}</div>
  ${results()}</section></div>
- <section class="card wide-card quiz"><h2>${icon('target')} Practice check <span class="pill">${s.quizIds.includes(c.id) ? 'XP earned' : '+20 practice XP'}</span></h2><p>${E(c.quiz_question)}</p><div class="quiz-options">${c.quiz_options.map((v) => `<button ${done ? 'disabled' : ''} data-action="quiz" data-value="${E(v)}" class="${quizChoice === v ? (done ? 'correct' : 'wrong') : ''}">${E(v)}</button>`).join('')}</div><p class="quiz-result">${done ? '✓ Practice complete' : quizChoice ? 'Try again. ' + learn(c) : 'Select an answer to check your understanding.'}</p></section>
+ ${practiceCard(c, s, done)}
  ${guide ? '<section class="card wide-card trace" id="trace">' + lesson() + '</section>' : ''}`
   );
 }

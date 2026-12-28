@@ -35,7 +35,7 @@ test('15 synchronized reveals, hidden answers, locked choices, replay and rankin
   for (let round = 0; round < 15; round++) {
     assert.equal(m.phase, 'playing');
     assert.equal(m.round, round);
-    assert.equal(m.deadline - now, 15000);
+    assert.equal(m.deadline - now, 30000);
     prompts.add(m.prompt);
     const choice = m.choices.indexOf(bank.find((q) => q.prompt === m.prompt).options[0]);
     const first = await run(a, 'answer', { id, round, choice });
@@ -49,7 +49,7 @@ test('15 synchronized reveals, hidden answers, locked choices, replay and rankin
     assert.deepEqual(reveal.delta, [15, -15]);
     assert.equal(reveal.correct, choice);
     assert.equal((await run(a, 'state', { id })).phase, 'reveal');
-    now += 2600;
+    now += 8000;
     m = await run(a, 'state', { id });
   }
   assert.equal(prompts.size, 15);
@@ -74,20 +74,20 @@ test('Quick pairing, both timeouts, tie, bot fallback, persisted round and cance
   const { run, sweep } = quizService(db, clock);
   const { id } = await run(a, 'quick', {});
   assert.equal((await run(b, 'quick', {})).id, id);
-  now += 15000;
+  now += 30000;
   await sweep();
   assert.deepEqual((await run(a, 'state', { id })).score, [-15, -15]);
-  now += 15 * 17600;
+  now += 15 * 38000;
   await sweep();
   assert.equal((await run(b, 'state', { id })).winner, null);
   const quick = await run(a, 'quick', {});
   now += 12000;
   await sweep();
-  now += 14000;
+  now += 28000;
   const bot = await quizService(db, clock).run(a, 'current', {});
   assert.equal(bot.players[1].id, botId);
   assert.deepEqual(bot.locked, [false, true]);
-  now += 15 * 17600;
+  now += 15 * 38000;
   await sweep();
   assert.equal((await run(a, 'state', quick)).phase, 'finished');
   assert.ok((await quizBoard(db, 0)).every((p) => p.id !== botId));
@@ -101,6 +101,7 @@ test('Daily rewards, persistent speed window, delayed hint and single payout', a
   assert.equal((await info()).bonus, 10);
   const t0 = await startClock(db, a.id, 'js-sum');
   assert.equal(t0.hint, undefined);
+  assert.ok(t0.deadline - t0.now >= 480000 && t0.deadline - t0.now <= 900000);
   assert.equal((await startClock(db, a.id, 'js-sum')).deadline, t0.deadline);
   assert.equal(await speedAward(db, a.id, 'js-sum', t0.now), 15);
   assert.equal(await speedAward(db, a.id, 'js-sum', t0.now + 1), 0);

@@ -11,7 +11,7 @@
     <script src="pair.js" defer></script>
     <script src="guide.js" defer></script>
   </head>
-  <body class="guide" id="top">
+  <body class="guide player-guide" id="top">
     <header>
       <div class="guide-wrap">
         <a href="/" class="brand"
@@ -27,208 +27,148 @@
     <main class="guide-wrap">
       <section class="intro">
         <div>
-          <div class="eyebrow">CodeArena &nbsp; / &nbsp; Getting started</div>
-          <h1>Learn to code.<br /><em>Race a friend.</em></h1>
+          <div class="eyebrow">Pick a mode</div>
+          <h1>How to <em>play</em></h1>
           <p>
-            CodeArena is a place to practice algorithms and play coding duels or 15-round quizzes. Work
-            through a problem at your own pace, then see who can solve it first.
+            Solve a coding problem at your own pace or play against a friend. Sign in, then pick one of these
+            three modes.
           </p>
+          <nav aria-label="Choose a mode">
+            <a href="#play">Solo practice ↓</a><a href="#battle">Coding duel ↓</a
+            ><a href="#quiz">Quiz fight ↓</a>
+          </nav>
         </div>
         <div class="try-it">
-          <div class="eyebrow">Try it here &nbsp; / &nbsp; Two Sum</div>
+          <div class="eyebrow">Try Two Sum</div>
           <sum-puzzle></sum-puzzle>
-          <p>In the editor, print the two positions shown in brackets. Counting starts at zero.</p>
+          <p>Tap two numbers to make 9.</p>
         </div>
       </section>
-      <nav aria-label="Guide chapters">
-        <a href="#play">First solution</a><a href="#battle">Coding duel</a><a href="#quiz">Quiz fight</a
-        ><a href="#xp">Rewards</a><a href="#scan">Study notes</a>
-      </nav>
       <section class="chapter" id="play">
-        <h2><span>01</span> Your first solution</h2>
         <div>
-          <p>
-            Already have a link to a running arena? Open it and create a player account. You can choose a
-            fighter in <strong>My Profile</strong>. Each fighter changes your theme and avatar. Everyone plays
-            by the same rules.
-          </p>
+          <h2><span>01 / Solo</span>Practice</h2>
           <ol>
+            <li>Open <strong>Challenges</strong> and pick a problem.</li>
+            <li>Read the example, choose a language and write your code.</li>
             <li>
-              Open <strong>Challenges</strong> and pick a problem. Read its input format and play the visual
-              guide to see the first example one step at a time.
-            </li>
-            <li>
-              Choose a ready language and write your solution. JavaScript and TypeScript receive a string
-              named <code>input</code>. Print with <code>console.log</code>. Other languages use standard
-              input and output.
-            </li>
-            <li>
-              Use <strong>Run</strong> to inspect the examples or try your own input. Run results never affect
-              your score.
-            </li>
-            <li>
-              Choose <strong>Submit code</strong> to include hidden tests. The first accepted submission for
-              each problem and language earns ranked XP and unlocks a reference solution.
+              Try <strong>Run examples</strong>. When the output matches, choose
+              <strong>Submit code</strong> for hidden tests and XP.
             </li>
           </ol>
-          <p>
-            Save a draft before leaving. The editor keeps each language’s draft separately. Visit
-            <strong>Missions</strong> for daily goals and <strong>Leaderboard</strong> to compare solutions or
-            duel wins.
-          </p>
+          <a class="primary" href="/#challenges">Start practicing ↗</a>
         </div>
+        <figure>
+          <a href="assets/guide-solve.png" target="_blank" rel="noopener"
+            ><img
+              src="assets/guide-solve.png"
+              alt="Example input and output beside the editor, with Run examples and Submit code below the code"
+          /></a>
+          <figcaption>Run as often as you like. Only submissions affect your record.</figcaption>
+        </figure>
       </section>
-
-      <section class="chapter" id="battle">
-        <h2><span>02</span> Coding duel</h2>
+      <section class="chapter">
         <div>
+          <h2><span>Practice tools</span>See each step</h2>
           <p>
-            Open Battle Zone on two devices with different accounts. Choose Coding duel. Create a private room
-            and send the link or eight-character code. Your friend chooses Join room. The server draws one
-            problem and starts both clocks.
+            Try the <strong>Practice check</strong> for 20 XP on your first correct answer. Missed it? Retry
+            for free.
           </p>
           <p>
-            Open the challenge, choose your own language and submit within ten minutes. The first accepted
-            program wins. Failed runs don’t end the duel. Forfeiting gives the win to your opponent.
+            Press <strong>Play</strong> in the visual guide. Tap a step number to go back or change the speed.
           </p>
-          <p id="service" role="status"></p>
-          <button id="recheck" class="text-btn">Check again ↻</button>
         </div>
+        <figure>
+          <a href="assets/guide-trace.png" target="_blank" rel="noopener"
+            ><img
+              src="assets/guide-trace.png"
+              alt="Visual guide with highlighted values, numbered steps and playback controls"
+          /></a>
+          <figcaption>Green highlights show the active part of the example.</figcaption>
+        </figure>
+      </section>
+      <section class="chapter" id="battle">
+        <div>
+          <h2><span>02 / Battle Zone</span>Coding duel</h2>
+          <p>
+            Choose <strong>Coding duel</strong>. Both players get the same random problem. First to pass every
+            test in ten minutes wins.
+          </p>
+          <a class="primary" href="/#battles">Play a duel ↗</a>
+        </div>
+        <figure>
+          <img loading="lazy" src="assets/guide-duel.png" alt="Quick match in Coding duel" />
+          <figcaption>Quick match finds a player or adds Circuit Bot after 12 seconds.</figcaption>
+        </figure>
       </section>
       <section class="chapter" id="quiz">
-        <h2><span>03</span> Quiz fight</h2>
         <div>
+          <h2><span>03 / Battle Zone</span>Quiz fight</h2>
+          <p>Pick one answer in <strong>30 seconds</strong>. Your first tap locks it in. Play 15 rounds.</p>
           <p>
-            Switch to Quiz fight for 15 questions. Create a quiz room and read the code to a friend. Stay on
-            screen as they join. You both get the same four choices and 15 seconds per round.
+            Correct <strong>+15</strong> · Wrong or missed <strong>−15</strong>. Highest score wins 30 XP.
           </p>
+          <a class="primary" href="/#battles/quiz">Start a quiz ↗</a>
+        </div>
+        <figure>
+          <img loading="lazy" src="assets/guide-quiz.png" alt="Quick match in Quiz fight" />
+          <figcaption>
+            To play a friend in either mode, create a room and share the code. Your friend chooses the same
+            mode and joins with a different account.
+          </figcaption>
+        </figure>
+      </section>
+      <section class="chapter">
+        <div>
+          <h2><span>After each question</span>Read the result</h2>
+          <p>You're always on the left. After both answers lock or time runs out, compare the three rows.</p>
+          <ol>
+            <li><strong>Your answer</strong> and points</li>
+            <li><strong>Opponent’s answer</strong> and points</li>
+            <li><strong>Correct answer</strong> in green</li>
+          </ol>
           <p>
-            Tap once to lock in. When both players answer or time runs out, compare picks above the question.
-            A correct pick scores +15. A wrong or missed pick costs 15. For example, 10 right and 5 wrong
-            gives 150 − 75 = 75 points.
-          </p>
-          <p>
-            The higher score wins 30 XP. A draw has no win bonus. Review the round recap for answers. The quiz
-            leaderboard adds your points across finished matches.
-          </p>
-          <p>
-            Playing alone? Quick match searches for another player for 12 seconds in either mode before
-            matching you with Circuit Bot. Private rooms never add a bot.
+            Review for eight seconds between questions, or open the recap at the end. Hiding the clock leaves
+            the timer running.
           </p>
         </div>
+        <figure>
+          <a href="assets/guide-result.png" target="_blank" rel="noopener"
+            ><img
+              loading="lazy"
+              src="assets/guide-result.png"
+              alt="Quiz reveal with separate labels for your pick, opponent’s pick and correct answer"
+          /></a>
+          <figcaption>Tap the screenshot to enlarge it.</figcaption>
+        </figure>
       </section>
       <section class="chapter" id="xp">
-        <h2><span>04</span> Earning XP</h2>
+        <h2>Quick tips</h2>
         <div>
-          <p>
-            Opening a new problem starts one speed window of three to eight minutes. Solve in the first,
-            middle or last third for 15, 10 or 5 bonus XP. The clock keeps running when you leave. You can
-            still earn base XP afterwards. Hints unlock after one minute.
-          </p>
-          <p>
-            Answer the practice check for 20 XP on your first success. Daily missions reward actions like
-            saving a draft or solving a new problem. They refresh at midnight UTC. Each 250 total XP earns a
-            level. Bonus XP counts toward levels, separately from your solution ranking.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="scan">
-        <h2>Scan an array or word</h2>
-        <div>
-          <p>
-            Decide what must stay true after each element. To find the largest rise, keep the lowest earlier
-            value. In [5, 2, 6], the low drops to 2. At 6 the best rise becomes 4. Test decreasing values
-            next. No rise means zero.
-          </p>
-          <p>
-            For contiguous ranges, keep left and right edges. Add the incoming value and subtract the outgoing
-            one. For a window of two in [2, 3, 7], the sum changes from 5 to 5 − 2 + 7 = 10.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="structures">
-        <h2>Choose a data structure</h2>
-        <div>
-          <p>
-            Need to remember an earlier position? Map a value to its index. With target 9 and current value 7,
-            look for 2 before storing 7. Checking first avoids pairing a value with itself.
-          </p>
-          <p>
-            Use a stack to close the most recent opening bracket first. For tree levels and shortest paths in
-            unweighted graphs, use a queue. Record visited nodes when adding them so cycles cannot keep
-            filling the queue. For a linked list, save the next node before changing a link.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="search">
-        <h2>Sort and search</h2>
-        <div>
-          <p>
-            In sorted [2, 4, 8, 9], looking for 8, inspect 4. Every earlier value is too small as well. Move
-            the lower bound past 4. Repeat until you find the target or the interval is empty. Test missing
-            values and duplicates. If the problem needs original indices, carry them through the sort.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="dp">
-        <h2>Dynamic programming</h2>
-        <div>
-          <p>
-            Write down what one table entry means. If ways[i] counts ways to climb i steps with hops of one or
-            two, the final hop comes from i−1 or i−2. Add their counts. Start at ways[0] = 1 and ways[1] = 1.
-            The next entries are 2, 3 and 5. Keeping just the previous pair saves space.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="prefix">
-        <h2>Prefix sums</h2>
-        <div>
-          <p>
-            Start with a zero for the empty prefix. The prefix totals of [3, −2, 4] are [0, 3, 1, 5]. To sum
-            positions 1 through 2, subtract the total before position 1 from the total after position 2. That
-            gives 5 − 3 = 2. Equal totals mean the range between them sums to zero.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="greedy">
-        <h2>Greedy choices</h2>
-        <div>
-          <p>
-            For meetings [1, 7], [2, 3] and [4, 5], picking the earliest start blocks the other two. Picking
-            the earliest finish leaves both short meetings available. Show why swapping the first choice for
-            an earlier finish never reduces the number of remaining slots.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="pointers">
-        <h2>Two pointers</h2>
-        <div>
-          <p>
-            For a palindrome, compare the two ends and move inward when they match. Stop when the indices
-            cross. If one deletion is allowed, the first mismatch creates two possible checks. Skip the left
-            character in one and the right character in the other.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="math">
-        <h2>Integer operations</h2>
-        <div>
-          <p>
-            Write the expected output for zero, one, a negative input if allowed and the largest valid input.
-            For decimal digits, the remainder after division by ten gives the last digit of a nonnegative
-            integer. For common factors, replace (a, b) with (b, a mod b) until b reaches zero. For primality,
-            check divisors up through the square root, including that boundary. Handle 0 and 1 separately.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="path">
-        <h2>Paths and costs</h2>
-        <div>
-          <p>
-            In an unweighted graph, a queue visits all nodes at distance one before distance two. For
-            nonnegative weighted edges, take the lowest known cost first. If A → B costs 7 but A → C costs 2
-            and C → B costs 3, update B from 7 to 5. Ignore stale larger entries in the priority queue.
-          </p>
+          <details>
+            <summary>How do rewards work?</summary>
+            <p>
+              Open a new problem for an 8–15 minute speed bonus. Solve in the first, middle or last third to
+              earn 15, 10 or 5 extra XP. Base XP stays available. Hints unlock after a minute. Missions
+              refresh daily at midnight UTC. Each 250 XP earns a level.
+            </p>
+          </details>
+          <details>
+            <summary>Where can I see my results?</summary>
+            <p>
+              Visit Analytics for your topic progress and recent sessions. The leaderboard has separate tabs
+              for solutions, duel wins and quiz points.
+            </p>
+          </details>
+          <details open>
+            <summary>Which languages can I use?</summary>
+            <p id="service" role="status"></p>
+            <button class="text-btn" id="recheck">Check again ↻</button>
+            <p>
+              In JavaScript and TypeScript, read the string <code>input</code> and print with
+              <code>console.log</code>. Other languages use standard input and output.
+            </p>
+          </details>
+          <a href="patterns.html">Study the patterns ↗</a>
         </div>
       </section>
       <footer><a href="#top">Back to top ↑</a><a class="primary" href="/">Open arena ↗</a></footer>

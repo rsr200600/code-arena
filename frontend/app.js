@@ -126,8 +126,21 @@ const fighters = {
 const fighterId = (p) => (Object.hasOwn(fighters, p?.fighter) ? p.fighter : 'blaze');
 function portrait(player, cls = 'rank-avatar') {
   const id = fighterId(player);
-  const live = Object.hasOwn(recruits, id) || ['avatar', 'avatar mini', 'rank-avatar', 'face'].includes(cls);
-  return `<div class="${cls} fighter ${id} ${live ? 'live' : ''}" style="--paint:${paints[Object.keys(fighters).indexOf(id)]}" title="${fighters[id]}">${live ? fighterBody(id) : ''}</div>`;
+  const n = Object.keys(recruits).indexOf(id);
+  // Rectangles in the 1122 × 1402 recruit atlas, shared across the roster and HUD.
+  let crop = '';
+  if (n >= 0) {
+    const row = Math.floor(n / 4),
+      full = cls === 'model';
+    const x = full
+      ? [143, 417, 696, 976][n % 4]
+      : [146, 423, 701, 984, 144, 426, 701, 978, 145, 428, 696, 978][n];
+    const y = [0, 423, 875][row],
+      h = full ? [421, 447, 482][row] : [129, 135, 142][row],
+      w = full ? h * 0.54 : h;
+    crop = `--slice:${(100 * (x - w / 2)) / (1122 - w)}% ${(100 * y) / (1402 - h)}%;--zoom:${112200 / w}% auto;--accent:${paints[n + 8]}`;
+  }
+  return `<div class="${cls} fighter ${id} ${n >= 0 ? 'recruit' : ''}" style="${crop}" title="${fighters[id]}"></div>`;
 }
 function roster(selected = fighterId(user())) {
   const current = fighterId(user());
@@ -1162,7 +1175,7 @@ function renderTimer() {
   const timer = document.querySelector('#roomTimer');
   if (timer) timer.textContent = timeFmt(countdown());
   if (room && !roomTimer && ['waiting', 'active'].includes(room.status)) {
-    let ticks = 0;
+    let pollingRoom = false;
     roomTimer = setInterval(async () => {
       if (!data || !room) {
         clearInterval(roomTimer);
@@ -1174,7 +1187,8 @@ function renderTimer() {
       if (active) document.querySelector('#topSprint span').textContent = timeFmt(countdown());
       const t = document.querySelector('#roomTimer');
       if (t) t.textContent = timeFmt(countdown());
-      if (++ticks % 3 === 0) {
+      if (!pollingRoom) {
+        pollingRoom = true;
         try {
           const previousFighters = room.players.map(fighterId).join(','),
             prev = room.status,
@@ -1215,6 +1229,8 @@ function renderTimer() {
           }
         } catch (e) {
           toast('Reconnecting to battle…');
+        } finally {
+          pollingRoom = false;
         }
       }
     }, 1000);
@@ -1340,6 +1356,7 @@ document.addEventListener('click', async (e) => {
       }
       case 'quiz': {
         const id = activeChallenge.id;
+        enableAudio();
         quizChoice = v;
         const r = await api('/quiz', { method: 'POST', body: { questionId: id, language, answer: v } });
         if (r.correct) {
@@ -1349,7 +1366,8 @@ document.addEventListener('click', async (e) => {
         if (data && page === 'workspace' && activeChallenge?.id === id) {
           remember();
           render();
-          if (r.correct && lessons[id]) replay('reveal');
+          soundEffect(r.correct ? 'hit' : 'miss');
+          document.querySelector('.quiz-result')?.scrollIntoView({ block: 'nearest' });
         }
         break;
       }

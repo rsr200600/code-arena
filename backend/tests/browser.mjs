@@ -39,6 +39,15 @@ async function page(name, device) {
   await guide.click('#recheck');
   await guide.waitForSelector('#service:has-text("Available in the editor")');
   if (liveJudge) assert.match(await guide.innerText('#service'), /Python, C, C\+\+, Java/);
+  await guide.evaluate(async () =>
+    Promise.all(
+      [...document.images].map((el) => {
+        el.loading = 'eager';
+        return el.decode();
+      }),
+    ),
+  );
+  assert.equal(await guide.locator('figure img').count(), 5);
   await guide.close();
   await p.click('[data-action=auth-toggle]');
   await p.fill('#name', name);
@@ -98,6 +107,7 @@ try {
   for (const id of ['jet', 'volt', 'tide', 'ember', 'echo', 'ronin', 'blaze', 'rush']) {
     await a.click('.lineup [data-value=' + id + ']');
     await a.waitForSelector('.showcase .model.' + id);
+    if (id === 'jet') await snap(a, 'jet');
     if (id === 'echo') {
       await snap(a, 'echo-roster');
       await a.click('[data-action=equip]');
@@ -161,6 +171,9 @@ try {
   await visit(a, 'battles');
   assert.equal(await a.locator('#createBattle select').count(), 0);
   await snap(a, 'battles');
+  await a
+    .locator('.duel-banner')
+    .screenshot({ path: join(tmpdir(), 'arena-guide-duel.png'), animations: 'disabled' });
   const lookup = a.waitForResponse((r) => r.url().endsWith('/api/battles/current'));
   finishLookup();
   await (await lookup).finished();
@@ -181,6 +194,15 @@ try {
   await a.click('[data-action=open-challenge]');
   assert.equal(await a.innerText('.page-head h1'), 'Sum of two numbers');
   await snap(a, 'workspace');
+  await a
+    .locator('.workspace')
+    .screenshot({ path: join(tmpdir(), 'arena-guide-solve.png'), animations: 'disabled' });
+  await a
+    .locator('#trace')
+    .screenshot({ path: join(tmpdir(), 'arena-guide-trace.png'), animations: 'disabled' });
+  await a.click('#bonusTimer .clock-toggle');
+  await a.waitForSelector('#practiceClock.hidden-time');
+  await a.click('#bonusTimer .clock-toggle');
   await a.click('.prefs summary');
   await a.selectOption('[data-pref=font]', '18');
   assert.equal(await a.locator('.cm-scroller').evaluate((el) => getComputedStyle(el).fontSize), '18px');
@@ -239,8 +261,15 @@ try {
   assert.match(await a.innerText('.trace-stage'), /depth 1/);
   assert.equal(await a.locator('.network .current text').textContent(), '9');
   await a.click('[data-action=prev]');
+  await a.click('[data-frame="1"]');
+  await a.selectOption('#traceRate', '5100');
+  await a.locator('#trace').screenshot({ path: join(tmpdir(), 'arena-tree.png'), animations: 'disabled' });
+  await a.locator('[data-action=quiz]:not([data-value="5 6"])').first().click();
+  await a.waitForSelector('.quiz-options .wrong');
   await a.click('[data-action=quiz][data-value="5 6"]');
   await a.waitForSelector('.quiz-options .correct');
+  await a.waitForSelector('.quiz-result:has-text("Substitute")');
+  await a.locator('.quiz').screenshot({ path: join(tmpdir(), 'arena-practice.png'), animations: 'disabled' });
   await visit(a, 'missions');
   assert.match(await a.innerText('.mission-expanded'), /Join the arena/);
   await a.click('[data-action=mission][data-value=code]');
@@ -268,12 +297,20 @@ try {
   await snap(b, 'drawer');
   await b.click('[data-page=battles]');
   await Promise.all([a.click('[data-duel=quiz]'), b.click('[data-duel=quiz]')]);
+  await a
+    .locator('.duel-banner')
+    .screenshot({ path: join(tmpdir(), 'arena-guide-quiz.png'), animations: 'disabled' });
   await a.click('[data-duel=create]');
   await b.fill('#quizCode', await a.innerText('.battle-code'));
   await b.click('#quizJoin button');
   await a.waitForSelector('.answers button');
   await b.waitForSelector('.answers button');
   assert.equal(await a.innerText('.fight h2'), await b.innerText('.fight h2'));
+  await b.click('[data-duel=clock]');
+  await b.waitForSelector('.dial.hidden-time');
+  await b.click('[data-duel=clock]');
+  await b.click('[data-duel=audio]');
+  await b.click('[data-duel=audio]');
   await snap(a, 'quiz');
   await snap(b, 'phone-quiz');
   const key = JSON.parse((await db.get('SELECT state FROM quiz_matches')).state).cards[0].key;
@@ -283,11 +320,19 @@ try {
     .locator('.answers button')
     .nth((key + 1) % 4)
     .click();
-  await Promise.all([a.waitForSelector('.answers .right'), b.waitForSelector('.answers .miss')]);
+  await Promise.all([a.waitForSelector('.pick-row.right'), b.waitForSelector('.pick-row.miss')]);
+  assert.match(await b.innerText('.pick-row:first-child'), /Your answer/);
+  assert.match(await b.innerText('.pick-row:nth-child(2)'), /Opponent/);
+  assert.equal(await a.innerText('.pick-row.key b'), await b.innerText('.pick-row.key b'));
+  assert.equal(await a.innerText('.pick-row:first-child b'), await b.innerText('.pick-row:nth-child(2) b'));
   await snap(b, 'phone-reveal');
-  assert.deepEqual(await b.locator('.contender strong').allInnerTexts(), ['15', '-15']);
+  await snap(a, 'reveal');
+  await a
+    .locator('.fight')
+    .screenshot({ path: join(tmpdir(), 'arena-guide-result.png'), animations: 'disabled' });
+  assert.deepEqual(await b.locator('.contender strong').allInnerTexts(), ['-15', '15']);
   await a.waitForSelector('.round-meta:has-text("2 / 15")');
-  offset = 15 * 17600 + 5000;
+  offset = 15 * 38000 + 5000;
   await Promise.all([a.waitForSelector('.fight details'), b.waitForSelector('.fight details')]);
   assert.equal(await a.locator('.fight details').count(), 15);
   assert.match(await a.innerText('.fight'), /Victory/);
@@ -308,7 +353,7 @@ try {
   await b.setViewportSize({ width: 320, height: 640 });
   assert.ok(await b.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   await snap(b, 'small-quiz');
-  offset += 15 * 17600 + 5000;
+  offset += 15 * 38000 + 5000;
   await b.waitForSelector('.fight details');
   if (liveJudge) {
     await visit(a, 'challenges');
