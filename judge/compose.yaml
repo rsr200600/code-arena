@@ -1,0 +1,52 @@
+# Run only inside a dedicated Linux VM with cgroups v1.
+name: codearena-judge
+x-judge: &judge
+  image: judge0/judge0:1.13.1
+  privileged: true
+  restart: unless-stopped
+  volumes:
+    - ./judge0.conf:/judge0.conf:ro
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  server:
+    <<: *judge
+    ports:
+      - "${JUDGE_BIND:-127.0.0.1}:2358:2358"
+    networks: [default, isolated]
+  workers:
+    <<: *judge
+    command: ["./scripts/workers"]
+    networks: [isolated]
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: judge0.conf
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U judge0 -d judge0"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [isolated]
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["sh", "-c", "exec redis-server --appendonly no --requirepass \"$$REDIS_PASSWORD\""]
+    env_file: judge0.conf
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    networks: [isolated]
+networks:
+  isolated:
+    internal: true
+volumes:
+  data:

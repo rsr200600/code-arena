@@ -5,6 +5,11 @@
 <title>CodeArena — The Coding Battle</title>
 <meta name="description" content="Enter the arena. Master programming languages, train with challenges, and track your coding journey.">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="arena.css">
+<link rel="stylesheet" href="play.css">
+<script src="editor.bundle.js" defer></script>
+<script src="pair.js" defer></script>
+<script src="workspace.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -15,7 +20,7 @@
     <p class="nav-label">ARENA</p>
     <nav id="nav">
       <button class="nav-item active" data-page="dashboard"><i data-icon="layout"></i><span>Dashboard</span></button>
-      <button class="nav-item" data-page="challenges"><i data-icon="code"></i><span>Coding Arena</span><span class="nav-count" id="navCount">3012</span></button>
+      <button class="nav-item" data-page="challenges"><i data-icon="code"></i><span>Challenges</span><span class="nav-count" id="navCount"></span></button>
       <button class="nav-item" data-page="battles"><i data-icon="swords"></i><span>Battle Zone</span></button>
       <button class="nav-item" data-page="missions"><i data-icon="target"></i><span>Missions</span></button>
       <button class="nav-item" data-page="leaderboard"><i data-icon="trophy"></i><span>Leaderboard</span></button>
@@ -24,6 +29,7 @@
       <button class="nav-item" data-page="analytics"><i data-icon="chart"></i><span>Analytics</span></button>
       <button class="nav-item" data-page="profile"><i data-icon="user"></i><span>My Profile</span></button>
       <button class="nav-item" data-page="admin" id="adminNav" hidden><i data-icon="shield"></i><span>Admin</span></button><button class="nav-item" data-page="settings"><i data-icon="settings"></i><span>Settings</span></button>
+      <a class="nav-item guide-link" href="guide.html" target="_blank" rel="noopener" title="Open the CodeArena guide in a new tab"><i data-icon="book"></i><span>How to play</span></a>
     </nav>
   </div>
   <div class="side-level">
@@ -31,16 +37,16 @@
     <div><div class="level-name">LEVEL <span id="sideLevel">1</span></div><div class="muted tiny" id="sideTier">Bronze League</div></div>
     <div class="side-progress"><div><span id="sideXP">0 XP</span><span id="sideXPNext">500</span></div><div class="progress"><span id="sideProgress" style="width:0%"></span></div></div>
   </div>
-  <div class="sidebar-footer"><div class="demo-dot"></div> Local workspace <span>v1.0</span></div>
+  <div class="sidebar-footer"><div class="demo-dot"></div> Connected</div>
 </aside>
 <main class="main">
   <header class="topbar">
     <button class="icon-btn mobile-toggle" id="mobileToggle" aria-label="Toggle navigation"><i data-icon="menu"></i></button>
     <div class="breadcrumb"><span>Workspace</span><i data-icon="chevron"></i><strong id="breadcrumb">Dashboard</strong></div>
-    <div class="top-actions"><button class="sprint-indicator" id="topSprint" data-go="battles" hidden aria-label="View active solo sprint"><i data-icon="clock"></i><span>05:00</span></button>
+    <div class="top-actions"><button class="sprint-indicator" id="topSprint" data-go="battles" hidden aria-label="View active battle"><i data-icon="clock"></i><span>05:00</span></button>
       <button class="search-trigger" id="searchTrigger"><i data-icon="search"></i><span>Search challenges</span><kbd>Ctrl K</kbd></button>
-      <button class="icon-btn" id="notifications" aria-label="Notifications"><i data-icon="bell"></i><b class="notice-dot"></b></button>
-      <button class="avatar-button" data-go="profile" aria-label="My profile"><div class="avatar mini"><span>R</span></div><div class="top-user"><strong id="headerName">Rohit</strong><small id="headerTier">Bronze</small></div><i data-icon="chevrondown"></i></button>
+      <button class="icon-btn" id="notifications" aria-label="Server status"><i data-icon="cpu"></i><b class="notice-dot"></b></button>
+      <button class="avatar-button" data-go="profile" aria-label="My profile"><div class="avatar mini"></div><div class="top-user"><strong id="headerName">Rohit</strong><small id="headerTier">Bronze</small></div><i data-icon="chevrondown"></i></button>
     </div>
   </header>
   <div id="content" class="content"></div>

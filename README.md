@@ -1,135 +1,74 @@
-# CodeArena — The Coding Battle
+# CodeArena
 
-Local full-stack coding platform with the original dark neon gaming dashboard, authentication, persistent coding challenges, individual Python/C/C++ leaderboards, practice XP, badges, daily missions and private 1 vs 1 rooms. This package contains source code for local development; it is not deployed.
+Practice programming, work through animated examples and play a ten-minute duel with another player. Run commands in the **repository root**. The nested `CodeArena/` directory is an older snapshot.
 
-## Quick start (Windows / VS Code)
+[Dashboard preview](docs/dashboard.png) · [Battle Zone preview](docs/battle-zone.png) · [Fighter selection](docs/fighters.png) · [Mobile duel](docs/duel.png)
 
-1. Extract the ZIP. Open the CodeArena folder in VS Code.
-2. Install Node.js **22.13 or newer** (Node 24 LTS recommended). Verify:
+## Start the app
 
-       node -v
-       npm -v
+Use Node.js 22.13 or newer. In a fresh checkout, run
 
-3. Open a terminal in the extracted CodeArena folder and run:
+```sh
+npm ci
+npm start
+```
 
-       npm start
+Open [CodeArena](http://127.0.0.1:3000) and create a player account. The server serves the frontend, bundles CodeMirror on the first request and initializes SQLite at `database/codearena.sqlite`. Sessions, drafts, submissions, scores, quizzes and battles persist there. Keep the database and `.env` private.
 
-4. Open **http://localhost:3000** in your browser. Click Create account and choose a unique handle.
+For development use `npm run dev`. To configure a different port or database, copy `.env.example` to `.env` before starting. The [health endpoint](http://127.0.0.1:3000/api/health) shows the selected database and runnable languages. `judgeConfigured` reports configuration. `runnable` checks the Judge0 language catalog and lists the languages available to the editor.
 
-**No npm install or separate database installation is required for SQLite mode.** Node serves the frontend and REST API on one local origin. SQLite is built into supported Node versions. The database initializes and seeds on startup if missing. Do not open frontend/index.html directly; the API is required.
+Open [How to play](http://127.0.0.1:3000/guide.html) from sign-in or the sidebar for a playable Two Sum example, setup instructions, and a live language availability check. On the dashboard, use **Next problem** to preview the built-in examples. The previews are ungraded.
 
-The archive includes an empty-user, seeded SQLite database at database/codearena.sqlite. Users, drafts, progress, sessions, scores and battles are stored locally. There is no default account or password.
+## Play on a private network
 
-If port 3000 is occupied, copy .env.example to .env and change PORT to 3001 before starting. Stop the local server with Ctrl+C. For development auto-reload, use npm run dev.
+1. Run `npm run lan` on the host. Open the printed IPv4 address on **both** devices connected to the same trusted network. The launcher selects a private address. Set `HOST` to the desired private IPv4 address in `.env` if more than one adapter is available.
+2. Sign in with different accounts. In Battle Zone, create a room. Share its link or eight-character code. The link fills in the code for the other player.
+3. The second player selects Join room. Open the battle challenge on both devices. A complete submission passing all tests before the deadline wins. Runs and practice checks do not decide the winner. Forfeiting gives the other player the win. Rooms refresh every three seconds and active rooms resume after a reload.
+4. Check the Duel wins tab on the leaderboard. Its seven-day window uses room start time.
 
-## Project structure
+For automatic pairing, both players choose **Quick match** in Battle Zone. The server pairs waiting players in arrival order and reveals a random easy challenge once both are in. Searches expire after 60 seconds. Leave the queue to cancel early. A private room never enters the queue.
 
-    CodeArena/
-    ├── frontend/
-    │   ├── index.html       Responsive application shell
-    │   ├── style.css        Gaming theme and layouts
-    │   ├── app.js           Interactive frontend and API calls
-    │   └── assets/          Original generated hero art and local fonts
-    ├── backend/
-    │   ├── server.mjs       REST API, authentication, scoring, battles
-    │   ├── db.mjs           SQLite / optional PostgreSQL adapter
-    │   ├── judge.mjs        Isolated Judge0 API client
-    │   ├── seed.mjs         Language, problem and test seeding
-    │   └── tests/           HTTP integration tests
-    ├── database/
-    │   ├── schema.sql       Shared relational schema
-    │ ├── seed-data.mjs 3012 challenges and test data
-    │   ├── codearena.sqlite Pre-seeded SQLite database, no users
-    │   └── docker-compose.yml Optional local PostgreSQL container
-    ├── .env.example         Local configuration, no real secrets
-    ├── .gitignore
-    ├── package.json
-    └── README.md
+Choose **My Profile** or the fighter name in Battle Zone to preview and equip Blaze, Rush, Frost, Ronin, Volt, Tide, Ember or Echo. The selection follows your account across devices, the two leaderboards and Battle Zone. Fighters have identical scoring rules.
 
-## Technology choices
+If the second device cannot reach the host, check private-network firewall access and Wi-Fi client isolation. LAN mode uses HTTP. Use test passwords on a trusted network. Bind to loopback with `npm start` for solo use. This development server is not a public deployment.
 
-This package preserves the original dashboard built in HTML, CSS and JavaScript. It uses the native Node.js HTTP server and native SQLite instead of requiring React, Express, Prisma or a separate database before your first run. PostgreSQL is supported as an optional configured database using the pg driver. The same SQL schema and application queries are used, with an adapter for PostgreSQL parameter syntax.
+## Solve a challenge
 
-The application is not an implementation of every proposed technology in the planning PDFs. Battles use authenticated HTTP polling instead of Socket.IO/Redis. Node's scrypt password hashing and revocable opaque server-side sessions replace JWT/bcrypt. Only accepted code judgments count toward competitive leaderboard positions.
+The 20 built-in exercises include two public examples each, private cases, a quiz, animated steps and a JavaScript reference solution available after acceptance. Examples illustrate a specific algorithm on the first sample. They do not trace arbitrary submitted code. Custom input is ungraded. Public example runs show output and diagnostics and stop at the first failure.
 
-## Database setup — PostgreSQL (optional)
+The editor supports six languages. Select a language per problem and save a separate draft for each. Use Ctrl+K to search. The local judge runs synchronous JavaScript and TypeScript in a fresh QuickJS WebAssembly context per test inside a worker. TypeScript is transpiled without type checking. Use `input` for all of stdin and `console.log` for stdout. For example, to sum two integers use
 
-SQLite is the tested default. To use PostgreSQL:
+```js
+const [a, b] = input.trim().split(/\s+/).map(Number)
+console.log(a + b)
+```
 
-1. Start PostgreSQL, or run the included development container (if Docker Desktop is installed):
+The local runtime exposes no host filesystem or network API. Its `require('fs').readFileSync(0, 'utf8')` compatibility shim returns only the provided input. Limits include 16 MiB of guest memory, 1.2 seconds per case, 8 seconds per submission and four concurrent local workers. The server permits 12 run or submit requests per user per minute. These limits are intended for small trusted groups.
 
-       docker compose -f database/docker-compose.yml up -d
+### Python, C, C++ and Java
 
-2. In the main CodeArena folder, install the optional pg driver:
+Use a private Judge0 instance. The included Compose stack runs Judge0 CE 1.13.1, PostgreSQL and Redis. Its workers need privileged containers and Linux cgroups v1 with memory and CPU accounting. Use a dedicated isolated Linux VM without sensitive files, host mounts or access to other services. Keep the judge off the public internet. The web server alone should be accessible to LAN players.
 
-       npm install
+1. Run `npm run judge:setup` in the project root on the app machine. This writes `judge/judge0.conf` and updates only the Judge0 connection settings in `.env`. Both files contain secrets and are ignored by Git. Save the pair together. Re-running reuses the credentials. Skip this step if you already have a judge and set `JUDGE0_URL` and its authentication in `.env` yourself.
+2. Put `judge/compose.yaml` and `judge/judge0.conf` together in a private directory inside the Linux VM. The container user needs read access to the configuration. Use a directory accessible only to the VM administrator. Run `docker compose up -d` there. The first pull is several GB. The database and Redis have no published ports. Avoid sharing raw container logs because the upstream entrypoint prints its environment.
+3. The default port is 2358 on the VM loopback interface. Forward it to loopback on the app machine, e.g. `ssh -N -L 2358:127.0.0.1:2358 user@judge-vm`. To use a different local tunnel port set `JUDGE_LOCAL_PORT` when running setup. Keep `JUDGE_BIND` at its default except for an isolated guest interface behind host-only forwarding.
+4. After startup run `npm run judge:check` on the app machine. This runs four real programs through the app using a temporary database. It checks stdin, stdout, ranked scores, compilation errors and wrong answers. Start or restart the app and reload the page. If using a different Judge0 version, match the IDs in `.env.example` to the instance’s `/languages` catalog.
+5. To stop the stack use `docker compose stop` in the VM. JavaScript and TypeScript remain local. The app caches the language catalog for up to 30 seconds. A working catalog alone does not guarantee a healthy worker. Use the execution check to confirm.
 
-3. Copy .env.example to .env. Set the database URL to your PostgreSQL connection string. With the example local development container:
+Judge0 receives source and test inputs. Use a service you control and protect its database and logs. The supplied configuration disables network access for submissions, callbacks, additional files and custom command arguments. This is a development setup for trusted groups.
 
-       DATABASE_URL=postgresql://codearena:local_development_only@localhost:5432/codearena
+## Progress and storage
 
-   Use your own credentials and proper TLS for any non-local DB.
-4. Run npm run db:seed or just npm start. The adapter creates the schema and seeds the starter problems. SQLite and PostgreSQL are separate; switching does not migrate user records.
-5. Visit http://localhost:3000/api/health to verify the selected database.
+- Each new accepted problem and language pair earns 20, 50 or 100 ranked XP depending on difficulty. Rankings use accepted pairs, then ranked XP, time and handle. Repeated submissions cannot farm XP.
+- Correct practice earns 20 XP once per question. Daily missions use UTC. Previously cleared quizzes can count toward a new day’s missions without awarding repeat XP. Levels advance every 250 total XP.
+- Earlier generated placeholder problems stay out of the catalog. Existing results remain stored.
+- To use PostgreSQL, set `DATABASE_URL`. A development container is available with `docker compose -f database/docker-compose.yml up -d`. Switching databases does not migrate records. PostgreSQL was not verified in the local test run.
+- The schema and seeds are applied on startup or with `npm run db:seed`. For admin signup, configure `ADMIN_EMAIL` and `ADMIN_SETUP_KEY` before registering that email, provide the key on signup, then remove the setup key and restart.
 
-The PostgreSQL adapter and schema are supplied, but a running PostgreSQL instance was not available during testing. PostgreSQL integration has not been validated against a live database.
+## Verification
 
-### Schema
+`npm test` runs API and persistence checks, real local judge tests for all reference solutions, timeout and diagnostic checks, and a simulated Judge0 adapter test.
 
-- users, sessions: accounts, salted password hashes and hashed revocable session tokens.
-- languages, questions, test_cases: challenge bank and public/hidden tests.
-- submissions, solves: verdicts, unique (user, problem, language) accepts and ranked XP.
-- quiz_attempts, drafts: persistent practice XP and solution drafts.
-- battles: room codes, members, timer and winner.
+`npm run test:browser` runs two Playwright browser contexts against a temporary in-memory database. It uses installed Microsoft Edge by default. Set `BROWSER_CHANNEL=chrome` for Chrome or `BROWSER_CHANNEL=chromium` for installed Playwright Chromium. Set `TEST_HOST` to the host’s private IPv4 address to exercise that network interface. Phone emulation checks mobile layout and interaction on the same machine. Use two physical devices to verify Wi-Fi and firewall behavior.
 
-Seed rows are idempotent. Keep the database private because it contains personal information after signups. Back up with SQLite-aware tools or copy it only after stopping the server.
-
-## Real Python, C and C++ execution
-
-The editor, hints, public examples, quizzes and saved drafts work without a judge. To execute source code, configure **a separately hosted, appropriately secured Judge0 instance**.
-
-1. Copy .env.example to .env and fill in JUDGE0_URL, the optional API key and its header.
-2. Check the selected judge instance's /languages list and configure the language IDs if different from the supplied examples.
-3. Restart CodeArena. Settings shows whether the judge endpoint is configured.
-4. Write a complete stdin/stdout program and click Submit code. The server sends source and tests to the remote judge and records Accepted / Wrong Answer / Compilation Error / Runtime Error / Time Limit Exceeded.
-5. Ranked XP is awarded only once per unique accepted problem and language. Hidden test input/output stays server-side.
-
-Never run player source code directly on the API host via child processes, eval or shell. The judge is a separate trust boundary. Its administrator must enforce isolation, restricted networking, CPU/memory/output limits, credentials and capacity quotas. This ZIP does not include a hardened Judge0 deployment, and real external judge execution was not tested. Tests use a clearly labelled fake runner solely inside the integration test; production never uses it.
-
-## Player features and scoring
-
-- 3012 challenges: 12 original starter challenges plus 3000 generated multiple-choice practice challenges, with 1000 in each of Python, C and C++.
-- Correct practice quiz: 20 practice XP once per question; it never increments ranked solves.
-- First accepted solution: 20 / 50 / 100 ranked XP for Easy / Medium / Hard. Unique solve constraint prevents repeat points.
-- Global and per-language rankings sort by unique accepted solves, ranked XP, earliest latest accepted time, and handle. The seven-day filter uses accepted timestamps.
-- Levels increase every 250 XP. Leagues: Bronze, Silver (500+), Gold (1500+), Platinum (3000+), Diamond (5000+), Code Legend (10000+).
-- Daily missions count UTC calendar days. The starter challenge bank can be expanded by an admin.
-- Private battle: two authenticated players, one shared challenge, ten-minute server deadline and first fully accepted submission before the deadline wins. The UI polls server status. No winner is possible without Judge0.
-- Try multiplayer on your computer using separate browser profiles (or one normal and one incognito window). Register two accounts, create a room in one and join using the room code in the other. LAN use requires additional secure network setup.
-
-## Administrator (optional)
-
-Set ADMIN_EMAIL and a strong private ADMIN_SETUP_KEY in .env **before** registering that email. Enter the setup key on the signup form. Administrators can add challenges, four quiz options, a correct quiz answer and 2–5 tests (first public, rest hidden). Remove the setup key from .env after account creation. Existing player accounts cannot elevate themselves through signup.
-
-## Tests
-
-From the project root:
-
-    npm test
-
-The test suite runs isolated temporary HTTP servers and SQLite databases. It checks registration, login, wrong passwords, logout, hidden test exclusion, draft isolation, quiz/repeat XP, language-specific ranks, duplicate ranked rewards with a test-only judge, room join and winner selection, admin restrictions, no-judge failure mode and persistent SQLite records. No test modifies the included database.
-
-## REST API (local)
-
-- GET /api/health
-- POST /api/auth/register, /api/auth/login, /api/auth/logout
-- GET /api/auth/me, /api/bootstrap
-- GET /api/leaderboard?language=python&period=week (also all, c, cpp)
-- PUT /api/profile, /api/drafts
-- POST /api/quiz, /api/submissions
-- POST /api/battles, /api/battles/join; GET /api/battles/current, /api/battles/:id
-- POST /api/admin/questions (admin only)
-
-## Scope and release limitations
-
-The package is a local development application, not a production deployment. Email verification/password reset, Google OAuth, AI assistant, certificates, public matchmaking, React/Express/Prisma/Redis and Socket.IO are not included. Before exposing CodeArena publicly, complete a production security review, HTTPS setup, external service credentials, transactional/outbox hardening, load testing, and real Judge0/PostgreSQL validation. Never publish .env, the database or API keys to GitHub.
+`npm run test:browser:judge` extends the browser suite with live Python, C, C++ and Java runs in the editor. Run it after `npm run judge:check`.
