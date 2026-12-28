@@ -90,3 +90,27 @@ CREATE TABLE IF NOT EXISTS player_style (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   fighter TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS quiz_matches(
+ id TEXT PRIMARY KEY, code TEXT UNIQUE NOT NULL, host TEXT NOT NULL REFERENCES users(id), guest TEXT,
+ phase TEXT NOT NULL, state TEXT NOT NULL, started BIGINT NOT NULL, ended BIGINT, winner TEXT,
+ host_score INTEGER DEFAULT 0, guest_score INTEGER DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS quiz_active ON quiz_matches(phase,started);
+CREATE TABLE IF NOT EXISTS rewards(
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, reason TEXT NOT NULL, xp INTEGER NOT NULL,
+ created_at BIGINT NOT NULL,PRIMARY KEY(user_id,reason)
+);
+CREATE TABLE IF NOT EXISTS practice_clock(
+ user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,question_id TEXT NOT NULL REFERENCES questions(id),
+ started BIGINT NOT NULL,deadline BIGINT NOT NULL,PRIMARY KEY(user_id,question_id)
+);
+CREATE TABLE IF NOT EXISTS player_sessions(
+ id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,started BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sparring(
+ room_id TEXT PRIMARY KEY REFERENCES battles(id), finish BIGINT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS demo_scores(
+ handle TEXT PRIMARY KEY, fighter TEXT NOT NULL, solved INTEGER NOT NULL,wins INTEGER NOT NULL, points INTEGER NOT NULL
+);

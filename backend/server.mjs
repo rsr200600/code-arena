@@ -1,3 +1,7 @@
+import { explanation } from '../database/practice.mjs';
+import { quizService, quizBoard, botId } from './quiz.mjs';
+import { progress, startClock, speedAward } from './progress.mjs';
+import { randomInt } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { reference } from '../database/solutions.mjs';
 import { build } from 'esbuild';
@@ -220,7 +224,7 @@ async function rank(db, lang = 'all', period = 'all') {
 }
 async function safeQuestions(db) {
   const rows = await db.all(
-    "SELECT id,language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,xp FROM questions ORDER BY CASE difficulty WHEN 'Easy' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END,created_at,id",
+    "SELECT id,language,title,difficulty,topic,description,input_format,output_format,starter,quiz_question,quiz_options,xp FROM questions ORDER BY CASE difficulty WHEN 'Easy' THEN 0 WHEN 'Medium' THEN 1 ELSE 2 END,created_at,id",
   );
   const cases = await db.all('SELECT question_id,input,expected FROM test_cases WHERE hidden=0 ORDER BY id');
   const examples = new Map();
@@ -278,13 +282,15 @@ async function getStats(db, user) {
       count: activity.filter((x) => utcDay(x) === utcDay(+d)).length,
     };
   });
+  const insight = await progress(db, user, solves, history, drafts);
   const todayQuizzes = history.filter((q) => utcDay(q.answered_at) === today);
   return {
     xp,
     practiceXP,
-    totalXP: xp + practiceXP,
-    level: 1 + Math.floor((xp + practiceXP) / 250),
-    tier: tier(xp + practiceXP),
+    insight,
+    totalXP: xp + practiceXP + insight.bonus,
+    level: 1 + Math.floor((xp + practiceXP + insight.bonus) / 250),
+    tier: tier(xp + practiceXP + insight.bonus),
     legacyDrafts,
     sources,
     accepted: solves.map((s) => s.question_id + ':' + s.language),
@@ -320,8 +326,8 @@ async function quickMatch(db, user) {
   );
   if (current) return roomInfo(db, current, user);
   const waiting = await db.get(
-    "SELECT id FROM battles WHERE status='waiting' AND code LIKE 'Q%' AND host_id<>? ORDER BY created_at LIMIT 1",
-    [user.id],
+    "SELECT id FROM battles WHERE status='waiting' AND code LIKE 'Q%' AND host_id<>? AND created_at>? ORDER BY created_at LIMIT 1",
+    [user.id, now - 12000],
   );
   if (waiting) {
     const claim = await db.run(
@@ -345,6 +351,34 @@ async function quickMatch(db, user) {
 async function roomInfo(db, room, user) {
   let b = room;
   const quick = b.code.startsWith('Q');
+  if (
+    quick &&
+    b.status === 'waiting' &&
+    Number(b.created_at) + 12000 <= Date.now() &&
+    Number(b.created_at) + queueTTL > Date.now()
+  ) {
+    const start = Date.now();
+    const claimed = await db.run(
+      "UPDATE battles SET status='active',guest_id=?,started_at=?,ends_at=? WHERE id=? AND status='waiting'",
+      [botId, start, start + 600000, b.id],
+    );
+    if (claimed.changes)
+      await db.run('INSERT INTO sparring(room_id,finish) VALUES(?,?)', [
+        b.id,
+        start + randomInt(90, 510) * 1000,
+      ]);
+    b = await db.get('SELECT * FROM battles WHERE id=?', [b.id]);
+  }
+  if (b.guest_id === botId && b.status === 'active') {
+    const opp = await db.get('SELECT finish FROM sparring WHERE room_id=?', [b.id]);
+    if (opp && Number(opp.finish) <= Date.now()) {
+      await db.run("UPDATE battles SET status='finished',winner_id=? WHERE id=? AND status='active'", [
+        botId,
+        b.id,
+      ]);
+      b = await db.get('SELECT * FROM battles WHERE id=?', [b.id]);
+    }
+  }
   if (quick && b.status === 'waiting' && Number(b.created_at) + queueTTL <= Date.now()) {
     await db.run("UPDATE battles SET status='expired' WHERE id=? AND status='waiting'", [b.id]);
     b = await db.get('SELECT * FROM battles WHERE id=?', [b.id]);
@@ -363,16 +397,25 @@ async function roomInfo(db, room, user) {
   return {
     ...b,
     quick,
-    ...(quick && b.status === 'waiting'
-      ? { question_id: null, searchDeadline: Number(b.created_at) + queueTTL }
+    ...(b.status === 'waiting'
+      ? { question_id: null, searchDeadline: quick ? Number(b.created_at) + 12000 : null }
       : {}),
     players,
     serverTime: Date.now(),
   };
 }
-export async function createApp({ db: provided, judge = grade, judgeReady } = {}) {
+export async function createApp({
+  db: provided,
+  judge = grade,
+  judgeReady,
+  chooseProblem = (choices) => choices[randomInt(choices.length)],
+  quizClock = Date.now,
+} = {}) {
   const db = provided || (await openDatabase());
   await seed(db);
+  const quiz = quizService(db, quizClock);
+  const cleanup = setInterval(() => quiz.sweep().catch(() => console.warn('Quiz update deferred')), 3000);
+  cleanup.unref();
   const limit = limitStore(),
     inFlight = new Set();
   // Serialize simultaneous arrivals on this server. The conditional UPDATE protects the room across processes.
@@ -406,6 +449,11 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
       u.id,
       Date.now() + 7 * DAY,
     ]);
+    await db.run('INSERT INTO player_sessions(id,user_id,started) VALUES(?,?,?)', [
+      randomUUID(),
+      u.id,
+      Date.now(),
+    ]);
     json(res, 200, { user: publicUser(u) }, { 'Set-Cookie': cookie(t, 7 * 86400) });
   }
   const server = http.createServer(async (req, res) => {
@@ -417,7 +465,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
       if (!['GET', 'POST', 'PUT', 'DELETE'].includes(method)) throw err(405, 'Method not allowed');
       if (method !== 'GET') safeOrigin(req);
       const ip = req.socket.remoteAddress || 'local';
-      limit('ip:' + ip, 250, 60000);
+      if (!path.startsWith('/api/match/')) limit('ip:' + ip, 250, 60000);
+      else limit('sync:' + ip, 2400, 60000);
       if (path === '/api/health' && method === 'GET')
         return json(res, 200, {
           ok: true,
@@ -437,12 +486,14 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
           !/^[a-z0-9_]{3,24}$/.test(handle) ||
           !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
           typeof password !== 'string' ||
-          password.length < 8 ||
+          password.trim().length < 8 ||
+          !/\p{L}/u.test(password) ||
+          !/\d/.test(password) ||
           password.length > 128
         )
           throw err(
             400,
-            'Use a name, valid email, 3–24 character handle (letters, numbers, underscore), and 8–128 character password.',
+            'Use a name, valid email, 3–24 character handle (letters, numbers, underscore), and 8–128 character password with a letter and a number.',
           );
         const ex = await db.get('SELECT id FROM users WHERE email=? OR handle=?', [email, handle]);
         if (ex) throw err(409, 'Email or handle is already registered.');
@@ -452,6 +503,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
           b.adminKey === process.env.ADMIN_SETUP_KEY
             ? 'admin'
             : 'player';
+        if ((b.adminKey || process.env.ADMIN_EMAIL?.toLowerCase() === email) && role !== 'admin')
+          throw err(403, 'Administrator setup could not be verified.');
         const u = { id: randomUUID(), name, handle, email, role };
         const pw = await hashPassword(password);
         try {
@@ -489,18 +542,51 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
         return json(res, 200, { user: user ? publicUser(user) : null });
       if (!user) throw err(401, 'Sign in to continue.');
       if (method !== 'GET') limit('user:' + user.id, 100, 60000);
+      if (path === '/api/clock' && method === 'POST') {
+        const b = await body(req),
+          timing = await startClock(db, user.id, String(b.id));
+        if (!timing) throw err(404, 'Unknown challenge.');
+        return json(res, 200, timing);
+      }
+      if (path === '/api/quiz-board' && method === 'GET') {
+        return json(res, 200, {
+          players: await quizBoard(db, url.searchParams.get('period') === 'week' ? Date.now() - 7 * DAY : 0),
+        });
+      }
+      if (path.startsWith('/api/match/')) {
+        const action = path.slice(11);
+        if (method === 'GET' && ['current', 'state'].includes(action)) {
+          limit('poll:' + user.id, 300, 60000);
+          return json(res, 200, { match: await quiz.run(user, action, { id: url.searchParams.get('id') }) });
+        }
+        if (method === 'POST' && ['answer', 'cancel', 'quick', 'join', 'create'].includes(action))
+          return json(res, 200, { match: await quiz.run(user, action, await body(req)) });
+        throw err(404, 'Unknown match action.');
+      }
       if (path === '/api/bootstrap' && method === 'GET') {
         const [questions, stats, entries] = await Promise.all([
           safeQuestions(db),
           getStats(db, user),
           Promise.all(['all', ...slugs].map(async (l) => [l, await rank(db, l)])),
         ]);
-        for (const q of questions) if (stats.solvedIds.includes(q.id)) q.solution = reference(q.id);
+        const answered = await db.all(
+          'SELECT q.id,q.quiz_answer FROM daily_checks d JOIN questions q ON q.id=d.question_id WHERE d.user_id=? AND d.day=?',
+          [user.id, utcDay(Date.now())],
+        );
+        const solutions = new Map(answered.map((q) => [q.id, q.quiz_answer]));
+        for (const q of questions) {
+          if (stats.solvedIds.includes(q.id)) q.solution = reference(q.id);
+          if (solutions.has(q.id)) q.checkResult = { answer: solutions.get(q.id), why: explanation(q.id) };
+        }
         return json(res, 200, {
           user: publicUser(user),
           questions,
           languages: catalog,
           stats,
+          demo:
+            process.env.DEMO_PLAYERS === 'false'
+              ? []
+              : await db.all('SELECT * FROM demo_scores ORDER BY solved DESC'),
           rankings: Object.fromEntries(entries),
           judgeConfigured: judgeReady ?? judgeConfigured(),
           runnable: await runnableLanguages(),
@@ -512,7 +598,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
         const period = url.searchParams.get('period') || 'all';
         if (!['all', 'week'].includes(period)) throw err(400, 'Invalid period');
         const rows = await db.all(
-          "SELECT u.handle,u.id,p.fighter,COUNT(*) AS wins FROM battles b JOIN users u ON b.winner_id=u.id LEFT JOIN player_style p ON p.user_id=u.id WHERE b.status='finished' AND b.started_at>=? GROUP BY u.id,u.handle,p.fighter ORDER BY COUNT(*) DESC,u.handle ASC LIMIT 200",
+          "SELECT u.handle,u.id,p.fighter,COUNT(*) AS wins FROM battles b JOIN users u ON b.winner_id=u.id LEFT JOIN player_style p ON p.user_id=u.id WHERE b.status='finished' AND b.winner_id<>'arena-bot' AND b.started_at>=? GROUP BY u.id,u.handle,p.fighter ORDER BY COUNT(*) DESC,u.handle ASC LIMIT 200",
           [period === 'week' ? Date.now() - 7 * DAY : 0],
         );
         return json(res, 200, { players: rows.map((p, i) => ({ ...p, rank: i + 1, wins: Number(p.wins) })) });
@@ -527,7 +613,30 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
         });
       if (path === '/api/fighter' && method === 'PUT') {
         const { fighter } = await body(req);
-        if (!['blaze', 'rush', 'frost', 'ronin', 'volt', 'tide', 'ember', 'echo'].includes(fighter))
+        if (
+          ![
+            'blaze',
+            'rush',
+            'frost',
+            'ronin',
+            'volt',
+            'tide',
+            'ember',
+            'echo',
+            'jet',
+            'pixel',
+            'onyx',
+            'luna',
+            'spark',
+            'ash',
+            'reef',
+            'sol',
+            'neo',
+            'jade',
+            'cobalt',
+            'flare',
+          ].includes(fighter)
+        )
           throw err(400, 'Unknown fighter.');
         await db.run(
           'INSERT INTO player_style(user_id,fighter) VALUES (?,?) ON CONFLICT(user_id) DO UPDATE SET fighter=excluded.fighter',
@@ -675,7 +784,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
           [q.id],
         );
         if (!tests.length) throw err(409, 'No tests for this question.');
-        const id = randomUUID();
+        const submitted = Date.now(),
+          id = randomUUID();
         if (inFlight.has(user.id)) throw err(409, 'A submission is already running.');
         inFlight.add(user.id);
         try {
@@ -710,20 +820,24 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
             'UPDATE submissions SET status=?,passed=?,total=?,elapsed_ms=?,memory_kb=?,details=? WHERE id=?',
             [r.status, r.passed, r.total, r.elapsedMs ?? null, r.memoryKb ?? null, r.details || '', id],
           );
-          let award = 0;
+          let award = 0,
+            bonus = 0;
           if (r.status === 'Accepted' && r.passed === tests.length && r.total === tests.length) {
             const result = await db.run(
               'INSERT INTO solves(user_id,question_id,language,submission_id,xp,solved_at) VALUES(?,?,?,?,?,?) ON CONFLICT(user_id,question_id,language) DO NOTHING',
               [user.id, q.id, q.language, id, q.xp, Date.now()],
             );
             award = result.changes ? q.xp : 0;
+            if (result.changes) bonus = await speedAward(db, user.id, q.id, submitted);
+            if (battle)
+              await roomInfo(db, await db.get('SELECT * FROM battles WHERE id=?', [battle.id]), user);
             if (battle)
               await db.run(
                 "UPDATE battles SET status='finished',winner_id=? WHERE id=? AND status='active' AND winner_id IS NULL AND ends_at>=?",
                 [user.id, battle.id, Date.now()],
               );
           }
-          return json(res, 200, { id, ...r, awarded: award });
+          return json(res, 200, { id, ...r, bonus, awarded: award });
         } finally {
           inFlight.delete(user.id);
         }
@@ -735,9 +849,12 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
         return json(res, 200, { room: await pairing });
       }
       if (path === '/api/battles' && method === 'POST') {
-        const b = await body(req),
-          q = await db.get('SELECT id FROM questions WHERE id=?', [String(b.questionId || '')]);
-        if (!q || isPlaceholder(q.id)) throw err(400, 'Choose a valid challenge.');
+        const b = await body(req);
+        if (b.questionId !== undefined) throw err(400, 'Battle problems are assigned automatically.');
+        const choices = (
+          await db.all("SELECT id FROM questions WHERE difficulty IN ('Easy','Medium')")
+        ).filter((q) => !isPlaceholder(q.id));
+        const q = chooseProblem(choices);
         const id = randomUUID(),
           code = randomBytes(4).toString('hex').toUpperCase();
         await db.run(
@@ -820,8 +937,8 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
           new Set(options).size !== 4 ||
           !options.includes(answer) ||
           !Array.isArray(tests) ||
-          tests.length < 2 ||
-          tests.length > 5 ||
+          tests.length < 11 ||
+          tests.length > 24 ||
           tests.some(
             (t) =>
               !t ||
@@ -831,7 +948,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
               t.expected.length > 2000,
           )
         )
-          throw err(400, 'Provide required problem, quiz and 2–5 tests.');
+          throw err(400, 'Provide required problem, quiz and 11–24 tests (at least ten hidden).');
         const id = randomUUID();
         await db.run(
           'INSERT INTO questions(id,language,title,difficulty,topic,description,input_format,output_format,starter,hint,quiz_question,quiz_options,quiz_answer,xp,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -875,6 +992,7 @@ export async function createApp({ db: provided, judge = grade, judgeReady } = {}
     server,
     db,
     close: async () => {
+      clearInterval(cleanup);
       await new Promise((r) => server.close(r));
       if (!provided) await db.close();
     },

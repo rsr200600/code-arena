@@ -88,7 +88,7 @@ let challengePageNumber = 0;
 const challengePageSize = 24;
 let data = null,
   page = 'dashboard',
-  authMode = 'login',
+  authMode = location.search.includes('admin=1') ? 'signup' : 'login',
   challengeLang = 'all',
   difficulty = 'All',
   query = '',
@@ -112,7 +112,6 @@ const user = () => data.user,
 const challenges = () => data.questions;
 const rankData = () => (rankPeriod === 'week' ? weeklyRanks : data.rankings[rankLang] || []);
 
-const nextXP = (x) => [500, 1500, 3000, 5000, 10000].find((n) => x < n) || Math.ceil((x + 1) / 10000) * 10000;
 const fighters = {
   blaze: 'Blaze',
   rush: 'Rush',
@@ -122,11 +121,26 @@ const fighters = {
   tide: 'Tide',
   ember: 'Ember',
   echo: 'Echo',
+  ...recruits,
 };
 const fighterId = (p) => (Object.hasOwn(fighters, p?.fighter) ? p.fighter : 'blaze');
 function portrait(player, cls = 'rank-avatar') {
   const id = fighterId(player);
-  return `<div class="${cls} fighter ${id}" title="${fighters[id]}"></div>`;
+  const n = Object.keys(recruits).indexOf(id);
+  // Rectangles in the 1122 × 1402 recruit atlas, shared across the roster and HUD.
+  let crop = '';
+  if (n >= 0) {
+    const row = Math.floor(n / 4),
+      full = cls === 'model';
+    const x = full
+      ? [143, 417, 696, 976][n % 4]
+      : [146, 423, 701, 984, 144, 426, 701, 978, 145, 428, 696, 978][n];
+    const y = [0, 423, 875][row],
+      h = full ? [421, 447, 482][row] : [129, 135, 142][row],
+      w = full ? h * 0.54 : h;
+    crop = `--slice:${(100 * (x - w / 2)) / (1122 - w)}% ${(100 * y) / (1402 - h)}%;--zoom:${112200 / w}% auto;--accent:${paints[n + 8]}`;
+  }
+  return `<div class="${cls} fighter ${id} ${n >= 0 ? 'recruit' : ''}" style="${crop}" title="${fighters[id]}"></div>`;
 }
 function roster(selected = fighterId(user())) {
   const current = fighterId(user());
@@ -135,7 +149,7 @@ function roster(selected = fighterId(user())) {
   const name = fighters[selected];
   return `<section class="roster card" aria-label="Fighter selection" data-fighter-preview="${selected}">
   <div class="showcase ${selected}">
-   <span class="serial">FIGHTER &nbsp; 0${index + 1} / 08</span>
+   <span class="serial">FIGHTER &nbsp; ${String(index + 1).padStart(2, '0')} / ${ids.length}</span>
    ${portrait({ fighter: selected }, 'model')}
    <button data-action="preview" data-value="${ids[(index + ids.length - 1) % ids.length]}" aria-label="Previous fighter">${icon('chevron')}</button>
    <button data-action="preview" data-value="${ids[(index + 1) % ids.length]}" aria-label="Next fighter">${icon('chevron')}</button>
@@ -163,13 +177,15 @@ function setHeader() {
     s = stats();
   document.querySelector('#headerName').textContent = u.name;
   document.body.dataset.fighter = fighterId(u);
-  document.querySelector('.avatar.mini').className = 'avatar mini fighter ' + fighterId(u);
+  if (Object.hasOwn(recruits, fighterId(u)))
+    document.body.style.setProperty('--accent', paints[Object.keys(fighters).indexOf(fighterId(u))]);
+  else document.body.style.removeProperty('--accent');
+  document.querySelector('.avatar.mini').outerHTML = portrait(u, 'avatar mini');
   document.querySelector('#headerTier').textContent = s.tier;
   document.querySelector('#sideTier').textContent = s.tier + ' League';
   document.querySelector('#sideXP').textContent = nf(s.totalXP) + ' XP';
-  document.querySelector('#sideXPNext').textContent = nf(nextXP(s.totalXP));
-  document.querySelector('#sideProgress').style.width =
-    Math.min(100, (s.totalXP / nextXP(s.totalXP)) * 100) + '%';
+  document.querySelector('#sideXPNext').textContent = nf(s.level * 250);
+  document.querySelector('#sideProgress').style.width = ((s.totalXP % 250) / 250) * 100 + '%';
   document.querySelector('#sideLevel').textContent = s.level;
   document.querySelector('#navCount').textContent = challenges().length;
   document.querySelector('#adminNav').hidden = u.role !== 'admin';
@@ -196,7 +212,18 @@ async function api(path, { method = 'GET', body } = {}) {
 let lessons = {},
   editor;
 async function refresh() {
+  const before = data;
   data = await api('/bootstrap');
+  if (before?.user.id === user().id) {
+    const newlyDone = stats().insight.tasks.filter(
+      (t) => t.goal === t.done && before.stats.insight.tasks.some((b) => t.ic === b.ic && b.done < b.goal),
+    );
+    if (newlyDone.length)
+      setTimeout(() => {
+        if (data?.user.id === before.user.id)
+          toast(newlyDone.map((t) => t.name + ' · +' + t.reward + ' XP').join(' / '));
+      }, 1700);
+  }
   lessons = Object.fromEntries(data.questions.map((c) => [c.id, c.guide]));
   setHeader();
 }
@@ -211,7 +238,7 @@ function toast(msg) {
 function authForm(error = '') {
   const signup = authMode === 'signup';
   return (
-    '<div class="auth-screen"><section class="auth-hero"><div class="brand"><div class="brand-mark">&lt;/&gt;</div><div><strong>CODE<span>ARENA</span></strong><small>THE CODING BATTLE</small></div></div><h1>ENTER THE <span>CODE ARENA</span></h1><p>Practice solo or race a friend in a 10-minute coding battle.</p></section><section class="auth-panel"><div class="card auth-card"><h2>' +
+    '<div class="auth-screen"><section class="auth-hero"><div class="brand"><div class="brand-mark">&lt;/&gt;</div><div><strong>CODE<span>ARENA</span></strong><small>THE CODING BATTLE</small></div></div><h1>ENTER THE <span>CODE ARENA</span></h1><p>Practice solo, race a friend in code or test your reflexes in a quiz fight.</p></section><section class="auth-panel"><div class="card auth-card"><h2>' +
     (signup ? 'Create an account' : 'Welcome back') +
     '</h2><p>' +
     (signup ? 'Choose the name your opponents will see.' : 'Sign in to continue practicing or join a duel.') +
@@ -227,7 +254,10 @@ function authForm(error = '') {
     (signup ? 'new-password' : 'current-password') +
     '" required>' +
     (signup
-      ? '<details style="margin-top:12px"><summary class="muted" style="font-size:12px">Administrator setup (optional)</summary><label class="form-label" for="adminKey">Setup key</label><input class="control" id="adminKey" name="adminKey" type="password" autocomplete="off"></details>'
+      ? '<small class="muted">8–128 characters, including a letter and a number.</small><label class="form-label" for="confirmPassword">Confirm password</label><input type="password" id="confirmPassword" autocomplete="new-password" class="control" required maxlength="128">' +
+        (location.search.includes('admin=1')
+          ? '<label class="form-label" for="adminKey">Setup key</label><input class="control" id="adminKey" name="adminKey" type="password" autocomplete="off" required>'
+          : '')
       : '') +
     '<button type="submit" class="primary">' +
     (signup ? 'Create account' : 'Sign in') +
@@ -237,10 +267,13 @@ function authForm(error = '') {
     (signup ? 'Sign in' : 'Create account') +
     '</button></p><a class="guide-link text-btn" href="guide.html" target="_blank" rel="noopener">' +
     icon('book') +
-    ' How to play &amp; set up CodeArena</a></div></section></div>'
+    ' How to play</a> <a class="admin-link" href="admin.html">Administrator setup</a></div></section></div>'
   );
 }
 function showAuth(error = '') {
+  resetQuiz();
+  document.body.style.removeProperty('--accent');
+  closeMobile();
   delete document.body.dataset.fighter;
   stopTrace();
   editor?.destroy();
@@ -263,8 +296,9 @@ function showAuth(error = '') {
 function enterApp() {
   document.querySelector('#authRoot').innerHTML = '';
   document.querySelector('#appShell').hidden = false;
-  page = /^[a-f0-9]{8}$/i.test(invite) ? 'battles' : 'dashboard';
-  render();
+  window.scrollTo(0, 0);
+  routeFromHash();
+  sendMatch('current');
   api('/battles/current')
     .then((r) => {
       if (data && r.room && !room) {
@@ -312,7 +346,7 @@ function rankRow(p) {
     '<div class="rank-row ' +
     (p.id === user().id ? 'me' : '') +
     '"><span class="rank-no">' +
-    String(p.rank).padStart(2, '0') +
+    (p.id ? String(p.rank).padStart(2, '0') : '—') +
     '</span>' +
     portrait(p) +
     '<div class="rank-info"><strong>' +
@@ -344,6 +378,12 @@ function rankWidget() {
     '</select>' +
     '</div><div class="ranking-list">' +
     display.map(rankRow).join('') +
+    (!list.length && rankLang === 'all'
+      ? data.demo
+          .slice(0, 3)
+          .map((p) => rankRow({ ...p, name: 'Demo player', rank: '—' }))
+          .join('')
+      : '') +
     (!list.length
       ? '<div class="empty">' +
         icon('trophy') +
@@ -357,32 +397,7 @@ function rankWidget() {
   );
 }
 function missionData() {
-  return [
-    {
-      name: 'Pass 3 practice checks',
-      desc: 'Answer 3 distinct practice checks correctly today.',
-      done: stats().missions.checks,
-      goal: 3,
-      ic: 'target',
-      color: '#ff9875',
-    },
-    {
-      name: 'Save a draft',
-      desc: 'Save one code draft today.',
-      done: stats().missions.draft,
-      goal: 1,
-      ic: 'code',
-      color: '#eac078',
-    },
-    {
-      name: 'Practice in 2 languages',
-      desc: 'Complete practice checks in 2 languages today.',
-      done: stats().missions.languages,
-      goal: 2,
-      ic: 'globe',
-      color: '#67dbc9',
-    },
-  ];
+  return stats().insight.tasks;
 }
 function missionWidget() {
   return (
@@ -398,6 +413,9 @@ function missionWidget() {
           icon(m.done === m.goal ? 'check' : m.ic) +
           '</div><div class="quest-info"><div class="quest-title"><span>' +
           m.name +
+          ' · +' +
+          m.reward +
+          ' XP' +
           '</span><span>' +
           m.done +
           '/' +
@@ -591,7 +609,11 @@ function dashboard() {
       'Level ' + s.level + ' · ' + (250 - (s.totalXP % 250)) + ' XP to your next level',
       '<button class="secondary" data-go="battles">' +
         icon('swords') +
-        (live ? 'Return to duel' : 'Challenge a friend') +
+        (match && match.phase !== 'finished'
+          ? 'Return to quiz'
+          : live
+            ? 'Return to duel'
+            : 'Challenge a friend') +
         '</button>',
     ) +
     `<div class="upper-grid"><section class="hero" aria-label="Featured problem">${featuredCard(featuredList(), 0)}</section>${rankWidget()}</div>
@@ -697,46 +719,9 @@ function challengePage() {
     '</div>'
   );
 }
-function leaderboardPage() {
-  const list = duelBoard ? duelRanks : rankData();
-  const periods = [
-    ['all', 'All time'],
-    ['week', 'Last 7 days'],
-  ];
-  const describe = duelBoard
-    ? 'Wins in completed battles, including forfeits. Weekly results use the start of each duel.'
-    : 'Ranked by accepted solutions, XP, then time. Each language counts once per problem.';
-  return (
-    title('Leaderboard', describe, '<button class="secondary" data-action="refresh-rank">Refresh</button>') +
-    `
- <div class="page-toolbar"><div class="segment">
- <button class="tab ${duelBoard ? '' : 'active'}" data-action="board" data-value="code">Solutions</button>
- <button class="tab ${duelBoard ? 'active' : ''}" data-action="board" data-value="duels">Duel wins</button>
- </div><div class="segment">${periods.map(([v, t]) => `<button class="tab ${rankPeriod === v ? 'active' : ''}" data-action="rank-period" data-value="${v}">${t}</button>`).join('')}</div>
- ${duelBoard ? '' : '<div class="segment">' + tabs(rankLang, 'rank-lang') + '</div>'}</div>
- <div class="podium">${list
-   .slice(0, 3)
-   .map(
-     (p) => `<div class="card podium-card"><span class="medal">#${p.rank}</span>
- ${portrait(p)}<h3>${E(p.handle)}</h3>
- <p>${duelBoard ? p.wins + (p.wins === 1 ? ' win' : ' wins') : p.solved + ' solved · ' + nf(p.xp) + ' XP'}</p></div>`,
-   )
-   .join('')}</div>
- <div class="card table-wrap"><table class="leader-table"><thead><tr><th>Rank</th><th>Player</th>${duelBoard ? '<th>Wins</th>' : '<th>Solved</th><th>Ranked XP</th>'}</tr></thead>
- <tbody>${list
-   .map(
-     (
-       p,
-     ) => `<tr class="${p.id === user().id ? 'me' : ''}"><td><strong>#${p.rank}</strong></td><td><div class="player-cell">${portrait(p)}${E(p.handle)}${p.id === user().id ? ' (You)' : ''}</div></td>
- ${duelBoard ? '<td>' + p.wins + '</td>' : '<td>' + p.solved + '</td><td>' + nf(p.xp) + '</td>'}</tr>`,
-   )
-   .join('')}</tbody></table>
- ${list.length ? '' : '<div class="empty">No results yet. ' + (duelBoard ? 'Finish a duel to take the lead.' : 'Be the first to solve a challenge!') + '</div>'}</div>`
-  );
-}
 function missionsPage() {
   return (
-    title('Daily missions', 'Build a daily habit. Missions use UTC calendar days.') +
+    title('Daily missions', 'Rewards apply automatically. New missions arrive at midnight UTC.') +
     '<div class="mission-expanded">' +
     missionData()
       .map(
@@ -747,6 +732,9 @@ function missionsPage() {
           icon(m.done === m.goal ? 'checkcircle' : m.ic) +
           '</div><h3>' +
           m.name +
+          ' · +' +
+          m.reward +
+          ' XP' +
           '</h3><p>' +
           m.desc +
           '</p><div class="progress"><span style="width:' +
@@ -793,7 +781,8 @@ function achievementsPage() {
 function analyticsPage() {
   let s = stats();
   return (
-    title('Performance analytics', 'Your progress is calculated from persisted results.') +
+    title('Performance analytics', 'Your results across practice, submissions and matches.') +
+    insightPanel() +
     '<div class="stats-grid">' +
     stat('Ranked XP', nf(s.xp), 'bolt', '#ffbd48') +
     stat('Practice XP', nf(s.practiceXP), 'target', '#62e0ae') +
@@ -849,8 +838,9 @@ function profilePage() {
   const u = user(),
     s = stats();
   return (
-    title('Player profile', 'Manage your account and view your progress.') +
+    title('Player profile', 'Choose a fighter and track your season.') +
     roster() +
+    insightPanel() +
     '<div class="profile-layout"><section class="card"><div class="profile-intro">' +
     portrait(u, 'avatar') +
     '<div><h3>' +
@@ -867,10 +857,10 @@ function profilePage() {
     icon('save') +
     ' Save profile</button></form></section><section class="card"><h2>Account details</h2><div class="setting-row"><div><h3>Email</h3><p>' +
     E(u.email) +
-    '</p></div></div><div class="setting-row"><div><h3>Experience</h3><p>Ranked and practice XP</p></div><strong>' +
+    '</p></div></div><div class="setting-row"><div><h3>Experience</h3><p>Ranked, practice and bonus XP</p></div><strong>' +
     nf(s.totalXP) +
     ' XP</strong></div><div class="setting-row"><div><h3>Problems solved</h3></div><strong>' +
-    s.solved +
+    new Set(s.solvedIds).size +
     '</strong></div><div class="setting-row"><div><h3>Role</h3></div><strong>' +
     E(u.role) +
     '</strong></div></section></div>'
@@ -901,6 +891,7 @@ function timeFmt(s) {
   return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 }
 function battlePage() {
+  if (quizMode) return quizPage();
   const q = challenges().find((c) => c.id === room?.question_id);
   let roomHtml = '';
   if (room) {
@@ -917,7 +908,7 @@ function battlePage() {
           '">'
         : '') +
       '<p>' +
-      E(q?.title || (room.quick ? 'Random easy challenge' : 'Challenge')) +
+      E(q?.title || (room.quick ? 'Random challenge' : 'Challenge')) +
       ' · ' +
       'Any available language' +
       '</p><div class="versus">' +
@@ -925,7 +916,7 @@ function battlePage() {
         .map((id) => {
           const player = room.players.find((p) => p.id === id);
           return player
-            ? `<div>${portrait(player, 'face')}<strong>${E(player.handle)}</strong></div>`
+            ? `<div>${portrait(player, 'face')}<strong>${E(player.id === 'arena-bot' ? 'Circuit Bot' : player.handle)}</strong></div>`
             : '<div><div class="face seeking">?</div><strong>Searching</strong></div>';
         })
         .join('<em>VS</em>') +
@@ -947,13 +938,15 @@ function battlePage() {
               ? '<p>No match found. Queue again or invite a friend.</p>'
               : '<p>Time expired. No accepted winner.</p>'
             : room.quick
-              ? '<p>Looking for an opponent… <strong id="roomTimer">' + timeFmt(countdown()) + '</strong></p>'
+              ? '<p>Searching for a rival. Circuit Bot joins after 12s. <strong id="roomTimer">' +
+                timeFmt(countdown()) +
+                '</strong></p>'
               : '<p>Waiting for your opponent to join.</p>') +
       '</section>';
   }
   const heading = title(
     'Battle Zone',
-    'One problem. Two players. First accepted solution in ten minutes wins.',
+    'First accepted solution in ten minutes wins. Quick match adds Circuit Bot after 12 seconds.',
   );
   if (room && ['waiting', 'active'].includes(room.status))
     return (
@@ -965,6 +958,7 @@ function battlePage() {
     );
   return (
     heading +
+    modeSwitch() +
     roomHtml +
     '<section class="duel-banner">' +
     '<button class="battle-look ' +
@@ -975,17 +969,13 @@ function battlePage() {
     fighters[fighterId(user())] +
     icon('chevron') +
     '</span></button>' +
-    '<div class="eyebrow">Random easy challenge &nbsp; / &nbsp; 10 min</div><h2>1 <em>VS</em> 1</h2><button class="primary" data-action="quick-match">' +
+    '<div class="eyebrow">Random challenge &nbsp; / &nbsp; 10 min</div><h2>1 <em>VS</em> 1</h2><button class="primary" data-action="quick-match">' +
     icon('swords') +
     ' Quick match</button> <button class="text-btn" data-action="duel-ranks">Duel leaderboard ' +
     icon('chevron') +
     '</button></section><div class="profile-layout match-forms" style="margin-top:16px"><section class="card"><h2>Create a private room</h2><p class="muted">' +
     ('Play in ' + data.runnable.map(label).join(', ') + '.') +
-    '</p><form id="createBattle"><label class="form-label">Battle challenge</label><select name="questionId" class="control form-field">' +
-    challenges()
-      .map((c) => '<option value="' + E(c.id) + '">' + E(c.title) + ' · ' + c.difficulty + '</option>')
-      .join('') +
-    '</select><button class="primary" style="margin-top:15px" type="submit">Create room</button></form></section><section class="card"><h2>Join a friend</h2><p class="muted">Enter the code from your opponent’s room.</p><form id="joinBattle"><label class="form-label">Room code</label><input name="code" class="control form-field" maxlength="8" required value="' +
+    '</p><form id="createBattle"><p>Both players see the same random problem when the duel starts.</p><button class="primary" style="margin-top:15px" type="submit">Create room</button></form></section><section class="card"><h2>Join a friend</h2><p class="muted">Enter the code from your opponent’s room.</p><form id="joinBattle"><label class="form-label">Room code</label><input name="code" class="control form-field" maxlength="8" required value="' +
     E(/^[a-f0-9]{8}$/i.test(invite) ? invite : '') +
     '" placeholder="8-character code"><button class="primary" style="margin-top:15px" type="submit">Join room</button></form></section></div>'
   );
@@ -1005,7 +995,7 @@ function adminPage() {
       ['hint', 'Hint'],
       ['quiz_question', 'Practice question'],
       ['quiz_options', 'Four quiz options (JSON array)'],
-      ['tests', 'Tests (JSON array; first public, rest hidden)'],
+      ['tests', '11–24 tests in a JSON array (first public, rest hidden)'],
     ]
       .map(
         ([k, t]) =>
@@ -1058,6 +1048,7 @@ function render() {
   editor?.destroy();
   editor = null;
   if (!data) return;
+  routeToPage();
   setHeader();
   document.querySelector('#breadcrumb').textContent = pages[page] || 'Dashboard';
   content().innerHTML = (renderers[page] || dashboard)();
@@ -1070,7 +1061,8 @@ function render() {
   initIcons();
   renderTimer();
   if (page === 'workspace' && window.mountEditor)
-    editor = window.mountEditor(document.querySelector('#codeEditor'), language);
+    editor = window.mountEditor(document.querySelector('#codeEditor'), language, editorPrefs);
+  if (page === 'workspace') updateClock();
 }
 function navigate(p) {
   remember();
@@ -1157,7 +1149,11 @@ async function loadRank() {
     p = rankPeriod,
     player = user().id,
     duels = duelBoard;
-  const r = await api(duels ? '/duels?period=' + p : '/leaderboard?language=' + l + '&period=' + p);
+  const r = await api(
+    duels
+      ? (duels === 'quiz' ? '/quiz-board?period=' : '/duels?period=') + p
+      : '/leaderboard?language=' + l + '&period=' + p,
+  );
   if (
     data?.user.id !== player ||
     duels !== duelBoard ||
@@ -1179,7 +1175,7 @@ function renderTimer() {
   const timer = document.querySelector('#roomTimer');
   if (timer) timer.textContent = timeFmt(countdown());
   if (room && !roomTimer && ['waiting', 'active'].includes(room.status)) {
-    let ticks = 0;
+    let pollingRoom = false;
     roomTimer = setInterval(async () => {
       if (!data || !room) {
         clearInterval(roomTimer);
@@ -1191,7 +1187,8 @@ function renderTimer() {
       if (active) document.querySelector('#topSprint span').textContent = timeFmt(countdown());
       const t = document.querySelector('#roomTimer');
       if (t) t.textContent = timeFmt(countdown());
-      if (++ticks % 3 === 0) {
+      if (!pollingRoom) {
+        pollingRoom = true;
         try {
           const previousFighters = room.players.map(fighterId).join(','),
             prev = room.status,
@@ -1206,6 +1203,11 @@ function renderTimer() {
             render();
           if (prev !== room.status) {
             const winner = room.players.find((p) => p.id === room.winner_id);
+            if (['expired', 'finished'].includes(room.status)) {
+              await refresh();
+              if (!data) return;
+              if (['profile', 'analytics', 'missions', 'leaderboard'].includes(page)) render();
+            }
             if (winner) {
               modal(
                 winner.id === user().id ? 'Victory!' : 'Duel complete',
@@ -1227,6 +1229,8 @@ function renderTimer() {
           }
         } catch (e) {
           toast('Reconnecting to battle…');
+        } finally {
+          pollingRoom = false;
         }
       }
     }, 1000);
@@ -1264,6 +1268,14 @@ document.addEventListener('click', async (e) => {
       case 'mission': {
         const m = missionData().find((m) => m.ic === v);
         if (m.done === m.goal) return navigate('missions');
+        if (v === 'swords') {
+          quizMode = true;
+          return navigate('battles');
+        }
+        if (v === 'bolt' || v === 'flame') {
+          const next = challenges().find((c) => !stats().solvedIds.includes(c.id));
+          return next ? openChallenge(next.id) : navigate('challenges');
+        }
         const q = challenges().find((c) => v === 'code' || !stats().checkedToday.includes(c.id));
         if (!q) return toast('All available checks are complete today.');
         const target =
@@ -1296,10 +1308,12 @@ document.addEventListener('click', async (e) => {
         break;
       case 'duel-ranks':
         duelBoard = true;
+        duelRanks = [];
         navigate('leaderboard');
         break;
       case 'board':
-        duelBoard = v === 'duels';
+        duelBoard = v === 'quiz' ? 'quiz' : v === 'duels';
+        duelRanks = [];
         render();
         await loadRank();
         break;
@@ -1342,6 +1356,7 @@ document.addEventListener('click', async (e) => {
       }
       case 'quiz': {
         const id = activeChallenge.id;
+        enableAudio();
         quizChoice = v;
         const r = await api('/quiz', { method: 'POST', body: { questionId: id, language, answer: v } });
         if (r.correct) {
@@ -1351,7 +1366,8 @@ document.addEventListener('click', async (e) => {
         if (data && page === 'workspace' && activeChallenge?.id === id) {
           remember();
           render();
-          if (r.correct && lessons[id]) replay('reveal');
+          soundEffect(r.correct ? 'hit' : 'miss');
+          document.querySelector('.quiz-result')?.scrollIntoView({ block: 'nearest' });
         }
         break;
       }
@@ -1456,6 +1472,12 @@ document.addEventListener('submit', async (e) => {
   if (button) button.disabled = true;
   try {
     if (form.id === 'authForm') {
+      if (authMode === 'signup') {
+        if (fd.password.trim().length < 8 || !/\p{L}/u.test(fd.password) || !/\d/.test(fd.password))
+          throw Error('Use at least 8 characters with a letter and a number.');
+        if (fd.password !== form.querySelector('#confirmPassword').value)
+          throw Error('Passwords do not match.');
+      }
       await api(authMode === 'signup' ? '/auth/register' : '/auth/login', { method: 'POST', body: fd });
       await refresh();
       enterApp();
@@ -1485,8 +1507,15 @@ document.addEventListener('submit', async (e) => {
       toast('Challenge added.');
     }
   } catch (e) {
-    if (form.id === 'authForm') showAuth(e.message);
-    else toast(e.message);
+    if (form.id === 'authForm') {
+      form.parentNode.querySelector('.auth-error')?.remove();
+      const alert = document.createElement('div');
+      alert.className = 'auth-error';
+      alert.setAttribute('role', 'alert');
+      alert.textContent = e.message;
+      form.before(alert);
+      alert.scrollIntoView({ block: 'nearest' });
+    } else toast(e.message);
   } finally {
     if (button?.isConnected) button.disabled = false;
   }
@@ -1505,7 +1534,8 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.id === 'quickRanks') {
     rankLang = e.target.value;
-    render();
+    if (page === 'leaderboard') loadRank().catch((e) => toast(e.message));
+    else render();
   }
   if (e.target.id === 'language') {
     remember();
@@ -1550,13 +1580,12 @@ document.querySelector('.brand').addEventListener('click', (e) => {
   if (data) navigate('dashboard');
 });
 (async () => {
-  document.querySelector('#authRoot').innerHTML = '<div class="loader">Loading CodeArena…</div>';
   try {
     const r = await api('/auth/me');
     if (!r.user) return showAuth();
     await refresh();
     enterApp();
   } catch (e) {
-    showAuth('Could not connect to the local backend. Start the server using npm start.');
+    showAuth('Connection interrupted. Refresh to reconnect.');
   }
 })();

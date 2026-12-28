@@ -47,7 +47,7 @@ try {
       assert.equal(preview.status, 'Executed', preview.examples?.[0]?.diagnostic || preview.status);
       assert.equal(preview.examples[0].output.trim(), '42');
       const verdict = await post('submissions', payload);
-      assert.equal(verdict.status, 'Accepted');
+      assert.equal(verdict.status, 'Accepted', verdict.details);
       assert.equal(verdict.passed, verdict.total);
       assert.equal(verdict.awarded, 20);
       assert.equal('examples' in verdict, false);

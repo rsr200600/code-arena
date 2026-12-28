@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>How to play and run CodeArena</title>
+    <title>How to play CodeArena</title>
     <link rel="stylesheet" href="style.css" />
     <link rel="stylesheet" href="arena.css" />
     <link rel="stylesheet" href="play.css" />
@@ -11,7 +11,7 @@
     <script src="pair.js" defer></script>
     <script src="guide.js" defer></script>
   </head>
-  <body class="guide" id="top">
+  <body class="guide player-guide" id="top">
     <header>
       <div class="guide-wrap">
         <a href="/" class="brand"
@@ -27,142 +27,148 @@
     <main class="guide-wrap">
       <section class="intro">
         <div>
-          <div class="eyebrow">CodeArena &nbsp; / &nbsp; Getting started</div>
-          <h1>Learn to code.<br /><em>Race a friend.</em></h1>
+          <div class="eyebrow">Pick a mode</div>
+          <h1>How to <em>play</em></h1>
           <p>
-            CodeArena is a place to practice algorithms and play ten-minute coding duels. Work through a
-            problem at your own pace, then see who can solve it first.
+            Solve a coding problem at your own pace or play against a friend. Sign in, then pick one of these
+            three modes.
           </p>
+          <nav aria-label="Choose a mode">
+            <a href="#play">Solo practice ↓</a><a href="#battle">Coding duel ↓</a
+            ><a href="#quiz">Quiz fight ↓</a>
+          </nav>
         </div>
         <div class="try-it">
-          <div class="eyebrow">Try it here &nbsp; / &nbsp; Two Sum</div>
+          <div class="eyebrow">Try Two Sum</div>
           <sum-puzzle></sum-puzzle>
-          <p>In the editor, print the two positions shown in brackets. Counting starts at zero.</p>
+          <p>Tap two numbers to make 9.</p>
         </div>
       </section>
-      <nav aria-label="Guide chapters">
-        <a href="#play">First solution</a><a href="#battle">Multiplayer</a><a href="#run">Run locally</a
-        ><a href="#judge">Judge0</a>
-      </nav>
       <section class="chapter" id="play">
-        <h2><span>01</span> Your first solution</h2>
         <div>
-          <p>
-            Already have a link to a running arena? Open it and create a player account. You can choose a
-            fighter in <strong>My Profile</strong>. Each fighter changes your theme and avatar. Everyone plays
-            by the same rules.
-          </p>
+          <h2><span>01 / Solo</span>Practice</h2>
           <ol>
+            <li>Open <strong>Challenges</strong> and pick a problem.</li>
+            <li>Read the example, choose a language and write your code.</li>
             <li>
-              Open <strong>Challenges</strong> and pick a problem. Read its input format and play the visual
-              guide to see the first example one step at a time.
-            </li>
-            <li>
-              Choose a ready language and write your solution. JavaScript and TypeScript receive a string
-              named <code>input</code>. Print with <code>console.log</code>. Other languages use standard
-              input and output.
-            </li>
-            <li>
-              Use <strong>Run</strong> to inspect the examples or try your own input. Run results never affect
-              your score.
-            </li>
-            <li>
-              Choose <strong>Submit code</strong> to include hidden tests. The first accepted submission for
-              each problem and language earns ranked XP and unlocks a reference solution.
+              Try <strong>Run examples</strong>. When the output matches, choose
+              <strong>Submit code</strong> for hidden tests and XP.
             </li>
           </ol>
+          <a class="primary" href="/#challenges">Start practicing ↗</a>
+        </div>
+        <figure>
+          <a href="assets/guide-solve.png" target="_blank" rel="noopener"
+            ><img
+              src="assets/guide-solve.png"
+              alt="Example input and output beside the editor, with Run examples and Submit code below the code"
+          /></a>
+          <figcaption>Run as often as you like. Only submissions affect your record.</figcaption>
+        </figure>
+      </section>
+      <section class="chapter">
+        <div>
+          <h2><span>Practice tools</span>See each step</h2>
           <p>
-            Save a draft before leaving. The editor keeps each language’s draft separately. Visit
-            <strong>Missions</strong> for daily goals and <strong>Leaderboard</strong> to compare solutions or
-            duel wins.
+            Try the <strong>Practice check</strong> for 20 XP on your first correct answer. Missed it? Retry
+            for free.
+          </p>
+          <p>
+            Press <strong>Play</strong> in the visual guide. Tap a step number to go back or change the speed.
           </p>
         </div>
+        <figure>
+          <a href="assets/guide-trace.png" target="_blank" rel="noopener"
+            ><img
+              src="assets/guide-trace.png"
+              alt="Visual guide with highlighted values, numbered steps and playback controls"
+          /></a>
+          <figcaption>Green highlights show the active part of the example.</figcaption>
+        </figure>
       </section>
       <section class="chapter" id="battle">
-        <h2><span>02</span> Play together</h2>
         <div>
+          <h2><span>02 / Battle Zone</span>Coding duel</h2>
           <p>
-            Sign in with different accounts on the same server. In <strong>Battle Zone</strong>, both players
-            can choose <strong>Quick match</strong>. It searches for up to 60 seconds and reveals a random
-            easy problem when you pair up.
+            Choose <strong>Coding duel</strong>. Both players get the same random problem. First to pass every
+            test in ten minutes wins.
           </p>
+          <a class="primary" href="/#battles">Play a duel ↗</a>
+        </div>
+        <figure>
+          <img loading="lazy" src="assets/guide-duel.png" alt="Quick match in Coding duel" />
+          <figcaption>Quick match finds a player or adds Circuit Bot after 12 seconds.</figcaption>
+        </figure>
+      </section>
+      <section class="chapter" id="quiz">
+        <div>
+          <h2><span>03 / Battle Zone</span>Quiz fight</h2>
+          <p>Pick one answer in <strong>30 seconds</strong>. Your first tap locks it in. Play 15 rounds.</p>
           <p>
-            To choose the problem yourself, create a private room and send your friend the link or
-            eight-character code. They select <strong>Join room</strong>. Once both players are in, open the
-            battle challenge. The first accepted submission within ten minutes wins. Forfeiting gives your
-            opponent the win.
+            Correct <strong>+15</strong> · Wrong or missed <strong>−15</strong>. Highest score wins 30 XP.
+          </p>
+          <a class="primary" href="/#battles/quiz">Start a quiz ↗</a>
+        </div>
+        <figure>
+          <img loading="lazy" src="assets/guide-quiz.png" alt="Quick match in Quiz fight" />
+          <figcaption>
+            To play a friend in either mode, create a room and share the code. Your friend chooses the same
+            mode and joins with a different account.
+          </figcaption>
+        </figure>
+      </section>
+      <section class="chapter">
+        <div>
+          <h2><span>After each question</span>Read the result</h2>
+          <p>You're always on the left. After both answers lock or time runs out, compare the three rows.</p>
+          <ol>
+            <li><strong>Your answer</strong> and points</li>
+            <li><strong>Opponent’s answer</strong> and points</li>
+            <li><strong>Correct answer</strong> in green</li>
+          </ol>
+          <p>
+            Review for eight seconds between questions, or open the recap at the end. Hiding the clock leaves
+            the timer running.
           </p>
         </div>
+        <figure>
+          <a href="assets/guide-result.png" target="_blank" rel="noopener"
+            ><img
+              loading="lazy"
+              src="assets/guide-result.png"
+              alt="Quiz reveal with separate labels for your pick, opponent’s pick and correct answer"
+          /></a>
+          <figcaption>Tap the screenshot to enlarge it.</figcaption>
+        </figure>
       </section>
-      <section class="chapter" id="run">
-        <h2><span>03</span> Run your own arena</h2>
+      <section class="chapter" id="xp">
+        <h2>Quick tips</h2>
         <div>
-          <p>
-            Hosting a game? Install Node.js 22.13 or newer and open a terminal in the project root, where
-            <code>package.json</code> lives. Use the top-level project folder. The nested
-            <code>CodeArena/</code> folder is an older copy.
-          </p>
-          <h3>Solo practice</h3>
-          <pre><code>npm ci
-npm start</code></pre>
-          <p>
-            Open <a href="http://127.0.0.1:3000/">127.0.0.1:3000</a> on the host. The app creates a local
-            SQLite database and runs JavaScript and TypeScript immediately.
-          </p>
-          <h3>Friends on the same Wi-Fi</h3>
-          <p>Stop the solo server with <kbd>Ctrl</kbd> + <kbd>C</kbd>. Then run</p>
-          <pre><code>npm run lan</code></pre>
-          <p>
-            Keep the terminal open. Use the printed network address on both devices. If a phone cannot
-            connect, check that the Wi-Fi allows devices to talk to each other and the host firewall allows
-            this app on the private network. LAN mode uses HTTP. Use a trusted private network and separate
-            test passwords.
-          </p>
-        </div>
-      </section>
-      <section class="chapter" id="judge">
-        <h2><span>04</span> What is Judge0?</h2>
-        <div>
-          <p>
-            Judge0 is a separate service that runs code. CodeArena sends it your Python, C, C++ or Java
-            program and one input at a time. Judge0 runs the program in a sandbox with time and memory limits,
-            then returns the output or an error. CodeArena compares that output with the expected answer and
-            decides the score.
-          </p>
-          <div class="availability">
-            <h3>On this server</h3>
-            <p id="service" role="status">Checking the language catalog…</p>
-            <button type="button" class="text-btn" id="recheck">Check again ↻</button>
-          </div>
           <details>
-            <summary>Set up Judge0 as a host</summary>
+            <summary>How do rewards work?</summary>
             <p>
-              Use a dedicated Linux virtual machine with Docker Compose and cgroups v1 including memory and
-              CPU accounting. The supplied stack uses privileged containers. Keep it isolated from personal
-              files and other services.
-            </p>
-            <p>In the project root on the app machine, generate the private configuration.</p>
-            <pre><code>npm run judge:setup</code></pre>
-            <p>
-              Keep <code>.env</code> and <code>judge/judge0.conf</code> private. Transfer
-              <code>judge/compose.yaml</code> and <code>judge/judge0.conf</code> into a private directory on
-              the VM. Give the container user read access to the configuration file.
-            </p>
-            <p>Start the stack in that directory on the VM.</p>
-            <pre><code>docker compose up -d</code></pre>
-            <p>
-              On the app machine, forward the VM’s port over SSH. Replace <code>user@judge-vm</code> with your
-              own SSH login and VM address. Leave the tunnel running.
-            </p>
-            <pre><code>ssh -N -L 2358:127.0.0.1:2358 user@judge-vm</code></pre>
-            <p>In a second terminal at the project root, test all four languages with real programs.</p>
-            <pre><code>npm run judge:check</code></pre>
-            <p>
-              Restart the app and reload the editor. If you already have a private Judge0 instance, configure
-              its URL, credentials and language IDs in <code>.env</code> instead. See the repository README
-              for port options and troubleshooting.
+              Open a new problem for an 8–15 minute speed bonus. Solve in the first, middle or last third to
+              earn 15, 10 or 5 extra XP. Base XP stays available. Hints unlock after a minute. Missions
+              refresh daily at midnight UTC. Each 250 XP earns a level.
             </p>
           </details>
+          <details>
+            <summary>Where can I see my results?</summary>
+            <p>
+              Visit Analytics for your topic progress and recent sessions. The leaderboard has separate tabs
+              for solutions, duel wins and quiz points.
+            </p>
+          </details>
+          <details open>
+            <summary>Which languages can I use?</summary>
+            <p id="service" role="status"></p>
+            <button class="text-btn" id="recheck">Check again ↻</button>
+            <p>
+              In JavaScript and TypeScript, read the string <code>input</code> and print with
+              <code>console.log</code>. Other languages use standard input and output.
+            </p>
+          </details>
+          <a href="patterns.html">Study the patterns ↗</a>
         </div>
       </section>
       <footer><a href="#top">Back to top ↑</a><a class="primary" href="/">Open arena ↗</a></footer>

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CodeArena study notes</title>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="arena.css" />
+    <link rel="stylesheet" href="play.css" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body class="guide" id="top">
+    <header>
+      <div class="guide-wrap">
+        <a href="/" class="brand"
+          ><div class="brand-mark">&lt;/&gt;</div>
+          <div>
+            <strong>CODE<span>ARENA</span></strong
+            ><small>PLAYER GUIDE</small>
+          </div></a
+        >
+        <a class="primary" href="/">Open arena ↗</a>
+      </div>
+    </header>
+    <main class="guide-wrap">
+      <nav><a href="guide.html">← How to play</a></nav>
+      <section class="chapter" id="scan">
+        <h2>Scan an array or word</h2>
+        <div>
+          <p>
+            Decide what must stay true after each element. To find the largest rise, keep the lowest earlier
+            value. In [5, 2, 6], the low drops to 2. At 6 the best rise becomes 4. Test decreasing values
+            next. No rise means zero.
+          </p>
+          <p>
+            For contiguous ranges, keep left and right edges. Add the incoming value and subtract the outgoing
+            one. For a window of two in [2, 3, 7], the sum changes from 5 to 5 − 2 + 7 = 10.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="structures">
+        <h2>Choose a data structure</h2>
+        <div>
+          <p>
+            Need to remember an earlier position? Map a value to its index. With target 9 and current value 7,
+            look for 2 before storing 7. Checking first avoids pairing a value with itself.
+          </p>
+          <p>
+            Use a stack to close the most recent opening bracket first. For tree levels and shortest paths in
+            unweighted graphs, use a queue. Record visited nodes when adding them so cycles cannot keep
+            filling the queue. For a linked list, save the next node before changing a link.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="search">
+        <h2>Sort and search</h2>
+        <div>
+          <p>
+            In sorted [2, 4, 8, 9], looking for 8, inspect 4. Every earlier value is too small as well. Move
+            the lower bound past 4. Repeat until you find the target or the interval is empty. Test missing
+            values and duplicates. If the problem needs original indices, carry them through the sort.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="dp">
+        <h2>Dynamic programming</h2>
+        <div>
+          <p>
+            Write down what one table entry means. If ways[i] counts ways to climb i steps with hops of one or
+            two, the final hop comes from i−1 or i−2. Add their counts. Start at ways[0] = 1 and ways[1] = 1.
+            The next entries are 2, 3 and 5. Keeping just the previous pair saves space.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="prefix">
+        <h2>Prefix sums</h2>
+        <div>
+          <p>
+            Start with a zero for the empty prefix. The prefix totals of [3, −2, 4] are [0, 3, 1, 5]. To sum
+            positions 1 through 2, subtract the total before position 1 from the total after position 2. That
+            gives 5 − 3 = 2. Equal totals mean the range between them sums to zero.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="greedy">
+        <h2>Greedy choices</h2>
+        <div>
+          <p>
+            For meetings [1, 7], [2, 3] and [4, 5], picking the earliest start blocks the other two. Picking
+            the earliest finish leaves both short meetings available. Show why swapping the first choice for
+            an earlier finish never reduces the number of remaining slots.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="pointers">
+        <h2>Two pointers</h2>
+        <div>
+          <p>
+            For a palindrome, compare the two ends and move inward when they match. Stop when the indices
+            cross. If one deletion is allowed, the first mismatch creates two possible checks. Skip the left
+            character in one and the right character in the other.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="math">
+        <h2>Integer operations</h2>
+        <div>
+          <p>
+            Write the expected output for zero, one, a negative input if allowed and the largest valid input.
+            For decimal digits, the remainder after division by ten gives the last digit of a nonnegative
+            integer. For common factors, replace (a, b) with (b, a mod b) until b reaches zero. For primality,
+            check divisors up through the square root, including that boundary. Handle 0 and 1 separately.
+          </p>
+        </div>
+      </section>
+      <section class="chapter" id="path">
+        <h2>Paths and costs</h2>
+        <div>
+          <p>
+            In an unweighted graph, a queue visits all nodes at distance one before distance two. For
+            nonnegative weighted edges, take the lowest known cost first. If A → B costs 7 but A → C costs 2
+            and C → B costs 3, update B from 7 to 5. Ignore stale larger entries in the priority queue.
+          </p>
+        </div>
+      </section>
+      <footer><a href="#top">Back to top ↑</a><a class="primary" href="/">Open arena ↗</a></footer>
+    </main>
+  </body>
+</html>
